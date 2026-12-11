@@ -2,6 +2,8 @@
 
 Soundboard für das Landwehr-Darts-Turnier. Läuft im Browser auf iPhone und Android, nach dem ersten Öffnen auch ohne Internet. Keine Werbung, keine Konten, deine Sounds bleiben auf deinem Handy.
 
+**App öffnen:** https://bastimueller213-png.github.io/landwehr-darts-sounds/
+
 ## Kurzanleitung für Freunde
 
 **iPhone**
