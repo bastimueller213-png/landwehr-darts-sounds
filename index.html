@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="LD Sounds">
+<title>Landwehr Darts Sounds</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root {
+  --bg: #0b0b0c;
+  --surface: #17171a;
+  --surface2: #222227;
+  --line: #2e2e35;
+  --text: #ffffff;
+  --muted: #9a9aa3;
+  --red: #e10600;
+  --red-dark: #8f0400;
+  --cols: 3;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  display: flex; flex-direction: column; height: 100dvh;
+  padding-top: var(--safe-top);
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+input, select { font: inherit; }
+
+/* ---------- Header ---------- */
+header { padding: 10px 14px 6px; display: flex; align-items: flex-end; gap: 10px; flex: none; }
+.brand { flex: 1; min-width: 0; }
+.brand h1 {
+  margin: 0; font-size: 22px; line-height: 1.05; font-weight: 900; letter-spacing: .5px;
+  font-style: italic; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.brand h1 b { color: var(--red); font-weight: 900; }
+.brand .sub { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-top: 3px; }
+.stripe { height: 3px; flex: none; background: linear-gradient(90deg, var(--red) 0 40%, transparent 40% 44%, var(--red) 44% 48%, transparent 48%); margin: 0 14px; opacity: .9; }
+#updatePill { display: none; background: var(--red); border: 0; border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; }
+#updatePill.show { display: block; }
+
+/* ---------- Banners ---------- */
+.banner { display: none; margin: 8px 12px 0; padding: 10px 12px; border-radius: 10px; font-weight: 700; font-size: 15px; text-align: center; border: 0; width: calc(100% - 24px); flex: none; }
+.banner.show { display: block; }
+#lockedBanner { background: var(--red); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+#editBanner { background: #3a2a00; color: #ffd166; font-size: 13px; font-weight: 600; }
+@keyframes pulse { 50% { opacity: .7; } }
+
+/* ---------- Tabs ---------- */
+nav { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; flex: none; }
+#tabs { display: flex; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+#tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
+  padding: 8px 14px; font-size: 14px; font-weight: 700; color: var(--muted); white-space: nowrap;
+}
+.tab.active { background: #fff; color: #000; border-color: #fff; }
+.tab.add { border-style: dashed; display: none; }
+body.edit .tab.add { display: block; }
+.iconbtn { flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; width: 40px; height: 38px; font-size: 18px; display: none; }
+body.edit #settingsBtn { display: block; }
+#modeBtn {
+  flex: none; position: relative; overflow: hidden; border: 2px solid var(--red); background: transparent;
+  border-radius: 10px; padding: 7px 12px; font-weight: 900; font-size: 13px; letter-spacing: 1px; min-width: 74px;
+  touch-action: none; isolation: isolate; z-index: 0;
+}
+#modeBtn .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-right: 6px; vertical-align: 1px; }
+#modeBtn .fill { position: absolute; inset: 0; background: var(--red); transform: scaleX(0); transform-origin: left; z-index: -1; }
+#modeBtn.holding .fill { transform: scaleX(1); transition: transform 1s linear; }
+#modeBtn > span { position: relative; }
+body.edit #modeBtn { background: #ffd166; border-color: #ffd166; color: #000; }
+body.edit #modeBtn .dot { display: none; }
+
+/* ---------- Grid ---------- */
+#gridWrap { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 4px 12px 12px; overscroll-behavior: contain; }
+#grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 10px; }
+.pad { --c: #e53935; --p: 0; background: var(--surface); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); display: flex; flex-direction: column; position: relative; }
+.hit {
+  position: relative; min-height: clamp(92px, 14vh, 150px); padding: 10px 8px 14px; display: flex; align-items: center; justify-content: center; text-align: center;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 55%, #000) 0%, color-mix(in srgb, var(--c) 22%, #000) 100%);
+  border-bottom: 3px solid var(--c); touch-action: pan-y; cursor: pointer;
+  transition: filter .08s, transform .08s;
+}
+@supports not (color: color-mix(in srgb, red 50%, black)) { .hit { background: var(--c); } }
+.hit .label { display: block; width: 100%; font-size: 19px; font-weight: 900; line-height: 1.1; text-transform: uppercase; overflow-wrap: normal; overflow: hidden; text-shadow: 0 1px 2px rgba(0,0,0,.6); pointer-events: none; }
+.hit .nosnd { position: absolute; top: 6px; right: 8px; font-size: 10px; font-weight: 700; color: rgba(255,255,255,.75); background: rgba(0,0,0,.45); border-radius: 6px; padding: 2px 5px; pointer-events: none; }
+.hit .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none; }
+.hit .prog i { display: block; height: 100%; width: calc(var(--p) * 100%); background: #fff; }
+.pad.playing { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 0 22px color-mix(in srgb, var(--c) 70%, transparent); }
+.pad.playing .hit { background: var(--c); }
+.pad.playing .hit .prog { opacity: 1; }
+.pad.flash .hit { filter: brightness(1.6); transform: scale(.97); }
+.handle { display: none; position: absolute; left: 4px; top: 4px; width: 34px; height: 32px; text-align: center; border-radius: 8px; background: rgba(0,0,0,.5); font-size: 18px; line-height: 34px; touch-action: none; z-index: 2; }
+body.edit .handle { display: block; }
+body.edit .hit { padding-top: 40px; }
+body.edit .hit { outline: 2px dashed rgba(255,209,102,.5); outline-offset: -4px; }
+.pad.dragging { opacity: .55; transform: scale(.96); }
+.volrow { display: flex; align-items: center; gap: 6px; padding: 8px 10px 9px; background: var(--surface); }
+.volrow span { font-size: 12px; color: var(--muted); width: 14px; text-align: center; pointer-events: none; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; margin: 0; touch-action: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--c, var(--red)) 0 calc(var(--v, 1) * 100%), #3a3a42 calc(var(--v, 1) * 100%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #fff; margin-top: -9px; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: #3a3a42; }
+input[type=range]::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--c, var(--red)); }
+input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 0; }
+.addpad { display: none; border: 2px dashed var(--line); border-radius: 14px; background: transparent; min-height: 136px; font-size: 18px; font-weight: 800; color: var(--muted); }
+body.edit .addpad { display: block; }
+.empty { grid-column: 1 / -1; color: var(--muted); text-align: center; padding: 30px 10px; font-size: 14px; }
+
+/* ---------- STOP ---------- */
+#stopBar { flex: none; padding: 8px 12px calc(10px + var(--safe-bottom)); background: linear-gradient(transparent, var(--bg) 30%); }
+#stopBtn {
+  width: 100%; height: 66px; border: 0; border-radius: 14px; background: var(--red); color: #fff;
+  font-size: 26px; font-weight: 900; letter-spacing: 4px; box-shadow: 0 4px 0 var(--red-dark); touch-action: manipulation;
+}
+#stopBtn:active, #stopBtn.flash { transform: translateY(3px); box-shadow: 0 1px 0 var(--red-dark); }
+
+/* ---------- Overlay / Sheets ---------- */
+#unlock {
+  position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at 50% 35%, #3a0300 0%, #0b0b0c 65%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px 24px; gap: 18px;
+}
+#unlock.hidden { display: none; }
+#unlock h2 { margin: 0; font-size: 30px; font-weight: 900; font-style: italic; text-transform: uppercase; line-height: 1.05; }
+#unlock h2 b { color: var(--red); }
+#unlockBtn { border: 0; background: var(--red); border-radius: 18px; padding: 22px 34px; font-size: 22px; font-weight: 900; box-shadow: 0 6px 0 var(--red-dark); }
+#unlock .hint { font-size: 13px; color: var(--muted); max-width: 340px; line-height: 1.45; }
+#unlock .hint.warn { color: #ffd166; }
+.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.6); display: none; }
+.scrim.show { display: block; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: 88dvh; overflow-y: auto; background: var(--surface);
+  border-radius: 18px 18px 0 0; padding: 14px 16px calc(18px + var(--safe-bottom)); transform: translateY(105%); transition: transform .2s ease-out;
+  -webkit-user-select: text; user-select: text; border-top: 3px solid var(--red);
+}
+.sheet.show { transform: none; }
+.sheet h3 { margin: 2px 0 12px; font-size: 18px; display: flex; align-items: center; justify-content: space-between; }
+.sheet h4 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.sheet .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.sheet label.f { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+.sheet input[type=text] { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 11px 12px; font-size: 16px; }
+.sheet select { background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 10px; font-size: 16px; flex: 1; min-width: 0; }
+.btn { border: 1px solid var(--line); background: var(--surface2); border-radius: 10px; padding: 11px 14px; font-weight: 700; font-size: 15px; }
+.btn.primary { background: var(--red); border-color: var(--red); }
+.btn.danger { background: transparent; border-color: var(--red); color: #ff6b66; }
+.btn.wide { width: 100%; }
+.btn:disabled { opacity: .4; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: 100%; }
+.seg button { flex: 1; border: 0; background: var(--bg); padding: 10px 4px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.seg button.on { background: #fff; color: #000; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatch { width: 40px; height: 40px; border-radius: 10px; border: 3px solid transparent; }
+.swatch.on { border-color: #fff; }
+.soundinfo { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pagerow input[type=text] { flex: 1; width: auto; }
+.diag { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; background: var(--bg); border-radius: 10px; padding: 10px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.small { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 15px; padding: 6px 0; }
+.check input { width: 22px; height: 22px; accent-color: var(--red); }
+#toast {
+  position: fixed; left: 50%; bottom: calc(96px + var(--safe-bottom)); transform: translate(-50%, 20px); z-index: 60; opacity: 0; pointer-events: none;
+  background: #fff; color: #000; padding: 10px 16px; border-radius: 12px; font-weight: 700; font-size: 14px; max-width: 90vw; text-align: center; transition: all .2s;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#askSheet { z-index: 45; }
+#askScrim { z-index: 44; }
+@media (min-width: 700px) { .hit { min-height: 130px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Landwehr <b>Darts</b> Sounds</h1>
+    <div class="sub" id="subtitle">Turnier 2027</div>
+  </div>
+  <button id="updatePill" type="button">Update laden</button>
+</header>
+<div class="stripe"></div>
+<button class="banner" id="lockedBanner" type="button">Ton gesperrt – antippen zum Freigeben</button>
+<div class="banner" id="editBanner">Bearbeiten: Pad antippen zum Ändern, ≡ zum Verschieben. „Fertig“ zurück zu Live.</div>
+
+<nav>
+  <div id="tabs"></div>
+  <button class="iconbtn" id="settingsBtn" type="button" aria-label="Einstellungen">⚙</button>
+  <button id="modeBtn" type="button" aria-label="Live, gedrückt halten zum Bearbeiten"><div class="fill"></div><span><i class="dot"></i><span id="modeText">LIVE</span></span></button>
+</nav>
+
+<div id="gridWrap"><div id="grid"></div></div>
+
+<div id="stopBar"><button id="stopBtn" type="button">STOPP</button></div>
+
+<div id="unlock">
+  <h2>Landwehr <b>Darts</b><br>Sounds</h2>
+  <button id="unlockBtn" type="button">Tippen zum Starten</button>
+  <div class="hint" id="unlockStatus">Gibt den Ton frei und lädt die Sounds.</div>
+  <div class="hint warn" id="installHint" hidden></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="padSheet"></div>
+<div class="sheet" id="settingsSheet"></div>
+<div class="scrim" id="askScrim"></div>
+<div class="sheet" id="askSheet"></div>
+<div id="toast"></div>
+<input type="file" id="soundFile" accept="audio/*,.mp3,.m4a,.aac,.wav" hidden>
+<input type="file" id="packFile" hidden>
+
+<!-- ======================================================================
+     CORE: data model + audio engine. No DOM access here, so tests/tests.html
+     can load and test exactly this code.
+     ====================================================================== -->
+<script id="core">
+'use strict';
+(function (global) {
+  const APP_VERSION = '1.0.0';
+  const PACK_FORMAT = 'landwehr-darts-soundpack';
+  const COLORS = [
+    { name: 'Rot', v: '#E53935' }, { name: 'Grün', v: '#2E9E4F' }, { name: 'Gold', v: '#D4A017' },
+    { name: 'Blau', v: '#1E6FD9' }, { name: 'Lila', v: '#8E3FD1' }, { name: 'Orange', v: '#EF6C00' },
+    { name: 'Türkis', v: '#00897B' }, { name: 'Grau', v: '#5F6368' }
+  ];
+  const RETRIGGER = ['overlap', 'restart', 'stop'];
+  const BUILTINS = { tone: 'Testton (1 kHz)', gong: 'Gong', tusch: 'Tusch', fanfare: 'Fanfare' };
+
+  // ---------------------------------------------------------------- helpers
+  let idCounter = 0;
+  function newId(prefix) {
+    return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + (idCounter++).toString(36);
+  }
+  function clamp(v, min, max, def) {
+    if (v === null || v === undefined || v === '') return def;
+    v = Number(v);
+    if (!isFinite(v)) return def;
+    return Math.min(max, Math.max(min, v));
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function arrayBufferToBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    const CH = 0x8000;
+    for (let i = 0; i < bytes.length; i += CH) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    }
+    return btoa(bin);
+  }
+  function base64ToArrayBuffer(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  // ---------------------------------------------------------- data model
+  function makePad(p) {
+    p = p || {};
+    return {
+      id: typeof p.id === 'string' && p.id ? p.id : newId('p'),
+      label: String(p.label == null ? 'Neues Pad' : p.label).slice(0, 40),
+      color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : COLORS[0].v,
+      soundIds: Array.isArray(p.soundIds) ? p.soundIds.filter(s => typeof s === 'string') : [],
+      gain: clamp(p.gain, 0, 1, 1),
+      retrigger: RETRIGGER.includes(p.retrigger) ? p.retrigger : 'overlap',
+      fadeInMs: clamp(p.fadeInMs, 0, 10000, 0),
+      fadeOutMs: clamp(p.fadeOutMs, 0, 10000, 150),
+      startSec: clamp(p.startSec, 0, 36000, 0),
+      endSec: clamp(p.endSec, 0, 36000, null)
+    };
+  }
+
+  function builtinSounds() {
+    return Object.keys(BUILTINS).map(k => ({ id: 'b_' + k, fileName: BUILTINS[k], builtin: k, durationSec: null }));
+  }
+
+  function defaultBoard() {
+    const P = (id, label, color, b) => makePad({ id, label, color, soundIds: b ? ['b_' + b] : [] });
+    return {
+      version: 1,
+      settings: { exclusive: false, masterGain: 0.9, columns: 3, subtitle: 'Turnier 2027' },
+      pages: [
+        { id: 'turnier', name: 'Turnier', padIds: ['p180', 'pHighFinish', 'pBull', 'p9Darter', 'pMatch', 'pGong'] },
+        { id: 'stimmung', name: 'Stimmung', padIds: ['pStimmung'] },
+        { id: 'einlauf', name: 'Einlauf', padIds: ['pEinlauf'] }
+      ],
+      pads: [
+        P('p180', '180!', '#E53935', 'fanfare'),
+        P('pHighFinish', 'High Finish', '#2E9E4F', 'fanfare'),
+        P('pBull', 'Bull-Finish', '#2E9E4F', 'tusch'),
+        P('p9Darter', '9-Darter', '#D4A017', 'fanfare'),
+        P('pMatch', 'Match gewonnen', '#1E6FD9', 'tusch'),
+        P('pGong', 'Gong / Ansage', '#5F6368', 'gong'),
+        P('pStimmung', 'Stimmung', '#8E3FD1', null),
+        P('pEinlauf', 'Einlauf', '#EF6C00', null)
+      ],
+      sounds: builtinSounds()
+    };
+  }
+
+  // Accepts anything, returns a valid board (throws only if it is not a board at all).
+  function normalizeBoard(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.pads) || !Array.isArray(raw.pages)) {
+      throw new Error('Keine gültige Board-Datei');
+    }
+    if (Number(raw.version) > 1) throw new Error('Datei stammt aus einer neueren App-Version');
+    const s = raw.settings || {};
+    const settings = {
+      exclusive: !!s.exclusive,
+      masterGain: clamp(s.masterGain, 0, 1, 0.9),
+      columns: Math.round(clamp(s.columns, 2, 4, 3)),
+      subtitle: String(s.subtitle == null ? 'Turnier 2027' : s.subtitle).slice(0, 60)
+    };
+    // sounds: unique ids, builtins always present
+    const sounds = [];
+    const seenS = new Set();
+    for (const so of (Array.isArray(raw.sounds) ? raw.sounds : [])) {
+      if (!so || typeof so.id !== 'string' || seenS.has(so.id)) continue;
+      const builtin = so.builtin && BUILTINS[so.builtin] ? so.builtin : null;
+      if (so.builtin && !builtin) continue;
+      seenS.add(so.id);
+      sounds.push({ id: so.id, fileName: String(so.fileName || 'Sound').slice(0, 120), builtin, durationSec: clamp(so.durationSec, 0, 36000, null) });
+    }
+    for (const b of builtinSounds()) if (!seenS.has(b.id)) { sounds.push(b); seenS.add(b.id); }
+    // pads: unique ids, only known sounds
+    const pads = [];
+    const seenP = new Set();
+    for (const p of raw.pads) {
+      if (!p || typeof p !== 'object') continue;
+      const pad = makePad(p);
+      if (seenP.has(pad.id)) continue;
+      pad.soundIds = pad.soundIds.filter(id => seenS.has(id));
+      seenP.add(pad.id);
+      pads.push(pad);
+    }
+    // pages: each pad on exactly one page
+    const pages = [];
+    const placed = new Set();
+    const seenPg = new Set();
+    for (const pg of raw.pages) {
+      if (!pg || typeof pg !== 'object') continue;
+      let id = typeof pg.id === 'string' && pg.id ? pg.id : newId('g');
+      if (seenPg.has(id)) id = newId('g');
+      seenPg.add(id);
+      const padIds = [];
+      for (const pid of (Array.isArray(pg.padIds) ? pg.padIds : [])) {
+        if (seenP.has(pid) && !placed.has(pid)) { padIds.push(pid); placed.add(pid); }
+      }
+      pages.push({ id, name: String(pg.name || 'Seite').slice(0, 30), padIds });
+    }
+    if (!pages.length) pages.push({ id: 'turnier', name: 'Turnier', padIds: [] });
+    for (const p of pads) if (!placed.has(p.id)) pages[0].padIds.push(p.id);
+    return { version: 1, settings, pages, pads, sounds };
+  }
+
+  function findPad(board, id) { return board.pads.find(p => p.id === id) || null; }
+  function findSound(board, id) { return board.sounds.find(s => s.id === id) || null; }
+  function pageOfPad(board, padId) { return board.pages.find(pg => pg.padIds.includes(padId)) || null; }
+
+  function addPad(board, pageId, props) {
+    const pad = makePad(props);
+    board.pads.push(pad);
+    const page = board.pages.find(p => p.id === pageId) || board.pages[0];
+    page.padIds.push(pad.id);
+    return pad;
+  }
+
+  function movePad(board, pageId, from, to) {
+    const page = board.pages.find(p => p.id === pageId);
+    if (!page) return false;
+    const n = page.padIds.length;
+    if (from < 0 || from >= n || to < 0 || to >= n) return false;
+    const [id] = page.padIds.splice(from, 1);
+    page.padIds.splice(to, 0, id);
+    return true;
+  }
+
+  function movePadToPage(board, padId, pageId) {
+    const target = board.pages.find(p => p.id === pageId);
+    if (!target) return false;
+    for (const pg of board.pages) pg.padIds = pg.padIds.filter(id => id !== padId);
+    target.padIds.push(padId);
+    return true;
+  }
+
+  // Removes file sounds that no pad uses any more. Returns their ids (to delete the stored files).
+  function removeOrphanSounds(board) {
+    const used = new Set();
+    board.pads.forEach(p => p.soundIds.forEach(id => used.add(id)));
+    const orphans = board.sounds.filter(s => !s.builtin && !used.has(s.id)).map(s => s.id);
+    board.sounds = board.sounds.filter(s => s.builtin || used.has(s.id));
+    return orphans;
+  }
+
+  function removePad(board, padId) {
+    board.pads = board.pads.filter(p => p.id !== padId);
+    board.pages.forEach(pg => { pg.padIds = pg.padIds.filter(id => id !== padId); });
+    return removeOrphanSounds(board);
+  }
+
+  function addPage(board, name) {
+    const page = { id: newId('g'), name: String(name || 'Neue Seite').slice(0, 30), padIds: [] };
+    board.pages.push(page);
+    return page;
+  }
+
+  function removePage(board, pageId) {
+    if (board.pages.length <= 1) return null;
+    const page = board.pages.find(p => p.id === pageId);
+    if (!page) return null;
+    board.pages = board.pages.filter(p => p.id !== pageId);
+    const gone = new Set(page.padIds);
+    board.pads = board.pads.filter(p => !gone.has(p.id));
+    return removeOrphanSounds(board);
+  }
+
+  // M5: what happens when a pad is tapped.
+  function retriggerAction(mode, playing) {
+    if (!playing) return 'play';
+    if (mode === 'restart') return 'restart';
+    if (mode === 'stop') return 'stop';
+    return 'play'; // overlap
+  }
+
+  // M12: sound pack. getFile(id) -> Promise<{data: ArrayBuffer, type}>
+  async function buildPack(board, getFile) {
+    const files = {};
+    for (const s of board.sounds) {
+      if (s.builtin) continue;
+      const f = await getFile(s.id);
+      if (!f) continue;
+      files[s.id] = { type: f.type || '', data: arrayBufferToBase64(f.data) };
+    }
+    return { format: PACK_FORMAT, version: 1, app: APP_VERSION, exportedAt: new Date().toISOString(), board: clone(board), files };
+  }
+
+  function parsePack(obj) {
+    if (!obj || obj.format !== PACK_FORMAT) throw new Error('Das ist kein Landwehr-Soundpaket');
+    if (Number(obj.version) > 1) throw new Error('Soundpaket stammt aus einer neueren App-Version');
+    const board = normalizeBoard(obj.board);
+    const files = new Map();
+    const raw = obj.files || {};
+    for (const s of board.sounds) {
+      if (s.builtin) continue;
+      const f = raw[s.id];
+      if (f && typeof f.data === 'string') files.set(s.id, { type: f.type || '', data: base64ToArrayBuffer(f.data) });
+    }
+    // pads lose sounds whose file is missing
+    const have = new Set(board.sounds.filter(s => s.builtin || files.has(s.id)).map(s => s.id));
+    board.pads.forEach(p => { p.soundIds = p.soundIds.filter(id => have.has(id)); });
+    removeOrphanSounds(board);
+    return { board, files };
+  }
+
+  // Import "ergänzen": adds incoming pads/sounds with fresh ids; pages with the same name are merged.
+  function mergeBoards(base, incoming) {
+    const out = clone(base);
+    const soundMap = new Map();
+    for (const s of incoming.sounds) {
+      if (s.builtin) { soundMap.set(s.id, 'b_' + s.builtin); continue; }
+      const nid = newId('s');
+      soundMap.set(s.id, nid);
+      out.sounds.push(Object.assign({}, s, { id: nid }));
+    }
+    const padMap = new Map();
+    for (const p of incoming.pads) {
+      const np = makePad(Object.assign({}, p, { id: newId('p') }));
+      np.soundIds = p.soundIds.map(id => soundMap.get(id)).filter(Boolean);
+      padMap.set(p.id, np.id);
+      out.pads.push(np);
+    }
+    for (const pg of incoming.pages) {
+      const ids = pg.padIds.map(id => padMap.get(id)).filter(Boolean);
+      const same = out.pages.find(x => x.name.trim().toLowerCase() === pg.name.trim().toLowerCase());
+      if (same) same.padIds.push(...ids);
+      else out.pages.push({ id: newId('g'), name: pg.name, padIds: ids });
+    }
+    return { board: normalizeBoard(out), soundMap };
+  }
+
+  // ---------------------------------------------------------- audio engine
+  // Chain: source -> voiceGain (fades) -> padGain (M8) -> master (M8) -> limiter (M4) -> destination
+  class AudioEngine {
+    constructor(ctx) {
+      this.ctx = ctx;
+      this.limiter = ctx.createDynamicsCompressor();
+      this.limiter.threshold.value = -6;
+      this.limiter.knee.value = 0;
+      this.limiter.ratio.value = 20;
+      this.limiter.attack.value = 0.002;
+      this.limiter.release.value = 0.2;
+      this.master = ctx.createGain();
+      this.master.gain.value = 0.9;
+      this.master.connect(this.limiter);
+      this.limiter.connect(ctx.destination);
+      this.buffers = new Map();   // soundId -> AudioBuffer
+      this.padGains = new Map();  // padId -> GainNode
+      this.voices = new Map();    // padId -> [voice]
+      this.onchange = null;       // (padId) => void
+    }
+    _ramp(param, value) {
+      const t = this.ctx.currentTime;
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(param.value, t);
+      param.linearRampToValueAtTime(value, t + 0.03);
+    }
+    setMaster(v) { this._ramp(this.master.gain, v); }
+    setPadGain(padId, v) { const g = this.padGains.get(padId); if (g) this._ramp(g.gain, v); }
+    padGain(pad) {
+      let g = this.padGains.get(pad.id);
+      if (!g) {
+        g = this.ctx.createGain();
+        g.gain.value = pad.gain;
+        g.connect(this.master);
+        this.padGains.set(pad.id, g);
+      }
+      return g;
+    }
+    forgetPad(padId) {
+      this.stopPad(padId, 30);
+      const g = this.padGains.get(padId);
+      if (g) setTimeout(() => { try { g.disconnect(); } catch (e) { /* ignore */ } }, 200);
+      this.padGains.delete(padId);
+    }
+    activeVoices(padId) { return (this.voices.get(padId) || []).filter(v => !v.stopping); }
+    isPlaying(padId) { return this.activeVoices(padId).length > 0; }
+    anyPlaying() { for (const id of this.voices.keys()) if (this.isPlaying(id)) return true; return false; }
+    hasSound(pad) { return pad.soundIds.some(id => this.buffers.has(id)); }
+    _pick(pad) {
+      const ids = pad.soundIds.filter(id => this.buffers.has(id));
+      if (!ids.length) return null;
+      return this.buffers.get(ids[Math.floor(Math.random() * ids.length)]); // K4-ready
+    }
+    // Returns 'play' | 'restart' | 'stop' | 'nosound'
+    trigger(pad, exclusive) {
+      const action = retriggerAction(pad.retrigger, this.isPlaying(pad.id));
+      if (action === 'stop') { this.stopPad(pad.id, pad.fadeOutMs); return 'stop'; }
+      if (!this.hasSound(pad)) return 'nosound';
+      if (action === 'restart') this.stopPad(pad.id, 25);
+      if (exclusive) for (const id of this.voices.keys()) if (id !== pad.id) this.stopPad(id, 150);
+      this.play(pad);
+      return action;
+    }
+    play(pad) {
+      const buffer = this._pick(pad);
+      if (!buffer) return false;
+      const ctx = this.ctx;
+      const t = ctx.currentTime;
+      const startSec = Math.min(pad.startSec || 0, buffer.duration);
+      const end = pad.endSec != null && pad.endSec > startSec ? Math.min(pad.endSec, buffer.duration) : buffer.duration;
+      const dur = Math.max(0.01, end - startSec);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const vg = ctx.createGain();
+      if (pad.fadeInMs > 0) {
+        vg.gain.setValueAtTime(0, t);
+        vg.gain.linearRampToValueAtTime(1, t + pad.fadeInMs / 1000);
+      } else {
+        vg.gain.value = 1;
+      }
+      src.connect(vg);
+      vg.connect(this.padGain(pad));
+      const voice = { src, vg, startTime: t, duration: dur, stopping: false };
+      if (!this.voices.has(pad.id)) this.voices.set(pad.id, []);
+      this.voices.get(pad.id).push(voice);
+      src.onended = () => {
+        const list = this.voices.get(pad.id) || [];
+        const i = list.indexOf(voice);
+        if (i >= 0) list.splice(i, 1);
+        try { vg.disconnect(); } catch (e) { /* ignore */ }
+        if (this.onchange) this.onchange(pad.id);
+      };
+      src.start(t, startSec, dur);
+      if (this.onchange) this.onchange(pad.id);
+      return true;
+    }
+    _stopVoice(v, fadeMs) {
+      if (v.stopping) return;
+      v.stopping = true;
+      const t = this.ctx.currentTime;
+      const f = Math.max(0.005, (fadeMs == null ? 150 : fadeMs) / 1000);
+      const g = v.vg.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(0, t + f);
+      try { v.src.stop(t + f + 0.01); } catch (e) { /* already stopped */ }
+    }
+    stopPad(padId, fadeMs) {
+      (this.voices.get(padId) || []).forEach(v => this._stopVoice(v, fadeMs));
+      if (this.onchange) this.onchange(padId);
+    }
+    stopAll(fadeMs) {
+      for (const id of this.voices.keys()) this.stopPad(id, fadeMs == null ? 150 : fadeMs);
+    }
+    progress(padId) {
+      const list = this.activeVoices(padId);
+      if (!list.length) return 0;
+      const v = list[list.length - 1];
+      return Math.min(1, Math.max(0, (this.ctx.currentTime - v.startTime) / v.duration));
+    }
+  }
+
+  // ------------------------------------------------- built-in sounds (synth)
+  function OfflineCtx(ch, len, sr) {
+    const C = global.OfflineAudioContext || global.webkitOfflineAudioContext;
+    return new C(ch, len, sr);
+  }
+  function brass(ctx, dest, freq, t0, dur, vol) {
+    const g = ctx.createGain();
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.Q.value = 2;
+    f.frequency.setValueAtTime(500, t0);
+    f.frequency.linearRampToValueAtTime(3200, t0 + 0.04);
+    f.frequency.exponentialRampToValueAtTime(1600, t0 + Math.max(0.1, dur));
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.02);
+    g.gain.setValueAtTime(vol * 0.85, t0 + Math.max(0.03, dur - 0.06));
+    g.gain.linearRampToValueAtTime(0.0001, t0 + dur + 0.08);
+    f.connect(g); g.connect(dest);
+    [-5, 5].forEach(cents => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = freq;
+      o.detune.value = cents;
+      if (dur > 0.5) { // vibrato on long notes
+        const lfo = ctx.createOscillator(); const lg = ctx.createGain();
+        lfo.frequency.value = 5.5; lg.gain.value = 6;
+        lfo.connect(lg); lg.connect(o.detune);
+        lfo.start(t0 + 0.25); lfo.stop(t0 + dur + 0.1);
+      }
+      o.connect(f);
+      o.start(t0); o.stop(t0 + dur + 0.1);
+    });
+  }
+  const NOTE = { C4: 261.63, E4: 329.63, G4: 392.0, C5: 523.25, E5: 659.25, G5: 783.99 };
+  const SYNTH = {
+    tone: { dur: 1.0, build(ctx, out) {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.frequency.value = 1000;
+      g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(0.5, 0.01);
+      g.gain.setValueAtTime(0.5, 0.98); g.gain.linearRampToValueAtTime(0, 1.0);
+      o.connect(g); g.connect(out); o.start(0); o.stop(1.0);
+    } },
+    gong: { dur: 4.5, build(ctx, out) {
+      const base = 98;
+      [[1, 1, 4.2], [1.47, 0.6, 3.4], [2.09, 0.45, 2.8], [2.56, 0.3, 2.2], [3.38, 0.2, 1.6], [4.1, 0.12, 1.2], [1.006, 0.5, 4.2]]
+        .forEach(([ratio, amp, decay]) => {
+          const o = ctx.createOscillator(); const g = ctx.createGain();
+          o.frequency.value = base * ratio;
+          g.gain.setValueAtTime(0.0001, 0);
+          g.gain.linearRampToValueAtTime(amp * 0.3, 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0001, decay);
+          o.connect(g); g.connect(out); o.start(0); o.stop(decay + 0.05);
+        });
+    } },
+    tusch: { dur: 2.1, build(ctx, out) {
+      const chord = [NOTE.C4, NOTE.E4, NOTE.G4, NOTE.C5];
+      [[0, 0.13], [0.2, 0.13], [0.4, 1.5]].forEach(([t, d]) => chord.forEach(fr => brass(ctx, out, fr, t, d, 0.12)));
+    } },
+    fanfare: { dur: 2.7, build(ctx, out) {
+      [[NOTE.G4, 0, 0.13], [NOTE.C5, 0.16, 0.13], [NOTE.E5, 0.32, 0.13], [NOTE.G5, 0.48, 0.28], [NOTE.E5, 0.8, 0.13]]
+        .forEach(([fr, t, d]) => brass(ctx, out, fr, t, d, 0.25));
+      [NOTE.C4, NOTE.E4, NOTE.G4, NOTE.C5, NOTE.G5].forEach(fr => brass(ctx, out, fr, 0.96, 1.55, 0.12));
+    } }
+  };
+  function normalizeBuffer(buf, peakTarget) {
+    let peak = 0;
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; }
+    }
+    if (peak <= 0) return buf;
+    const k = peakTarget / peak;
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < d.length; i++) d[i] *= k;
+    }
+    return buf;
+  }
+  function renderBuiltin(name, sampleRate) {
+    const s = SYNTH[name];
+    if (!s) return Promise.reject(new Error('Unbekannter Sound ' + name));
+    const ctx = OfflineCtx(1, Math.ceil(s.dur * sampleRate), sampleRate);
+    s.build(ctx, ctx.destination);
+    return new Promise((resolve, reject) => {
+      ctx.oncomplete = e => resolve(e.renderedBuffer);
+      const p = ctx.startRendering();
+      if (p && p.then) p.then(resolve, reject);
+    }).then(buf => name === 'tone' ? buf : normalizeBuffer(buf, 0.8));
+  }
+
+  global.LDS = {
+    APP_VERSION, PACK_FORMAT, COLORS, RETRIGGER, BUILTINS,
+    newId, clamp, clone, arrayBufferToBase64, base64ToArrayBuffer,
+    makePad, defaultBoard, normalizeBoard, findPad, findSound, pageOfPad, addPad, movePad, movePadToPage,
+    removeOrphanSounds, removePad, addPage, removePage, retriggerAction, buildPack, parsePack, mergeBoards,
+    AudioEngine, renderBuiltin, normalizeBuffer
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<!-- ======================================================================
+     APP: storage, UI, iOS audio handling
+     ====================================================================== -->
+<script>
+'use strict';
+(function () {
+  const L = window.LDS;
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+  // ------------------------------------------------------------ IndexedDB (M11)
+  const DB = {
+    db: null,
+    open() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('landwehr-darts-sounds', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+          if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+        };
+        req.onsuccess = () => { this.db = req.result; resolve(); };
+        req.onerror = () => reject(req.error);
+      });
+    },
+    _tx(store, mode, fn) {
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction(store, mode);
+        const r = fn(tx.objectStore(store));
+        tx.oncomplete = () => resolve(r && 'result' in r ? r.result : undefined);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+      });
+    },
+    get(store, key) { return this._tx(store, 'readonly', s => s.get(key)); },
+    put(store, key, val) { return this._tx(store, 'readwrite', s => s.put(val, key)); },
+    del(store, key) { return this._tx(store, 'readwrite', s => s.delete(key)); },
+    clear(store) { return this._tx(store, 'readwrite', s => s.clear()); }
+  };
+
+  // ------------------------------------------------------------------ state
+  let board = L.defaultBoard();
+  let pageId = board.pages[0].id;
+  let mode = 'live';
+  let ctx = null;
+  let engine = null;
+  let unlocked = false;
+  let wakeLock = null;
+  let wakeLockState = 'nicht angefragt';
+  let silentAudio = null;
+  let saveTimer = null;
+
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      DB.put('kv', 'board', board).catch(e => toast('Speichern fehlgeschlagen: ' + e.message));
+      DB.put('kv', 'ui', { pageId }).catch(() => {});
+    }, 250);
+  }
+  function currentPage() { return board.pages.find(p => p.id === pageId) || board.pages[0]; }
+
+  // ---------------------------------------------------------------- toast
+  let toastTimer = null;
+  function toast(msg, ms) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2200);
+  }
+
+  // ---------------------------------------------------------- audio unlock
+  function silentWavUrl() {
+    // 0.5 s of 8-bit silence; playing it via <audio> switches older iOS to the playback category (ignores mute switch)
+    const n = 4000, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    w(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+
+  function setAudioSession() {
+    try {
+      if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return true; }
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  function kickSilentAudio() {
+    if (navigator.audioSession) return; // iOS 17+: audioSession is enough
+    try {
+      if (!silentAudio) {
+        silentAudio = new Audio(silentWavUrl());
+        silentAudio.loop = true;
+        silentAudio.setAttribute('playsinline', '');
+        silentAudio.setAttribute('x-webkit-airplay', 'deny');
+      }
+      const p = silentAudio.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
+  function decode(arrayBuffer) {
+    return new Promise((resolve, reject) => {
+      const p = ctx.decodeAudioData(arrayBuffer, resolve, reject);
+      if (p && p.then) p.then(resolve, reject);
+    });
+  }
+
+  async function loadAllSounds(progress) {
+    let i = 0;
+    const total = board.sounds.length;
+    for (const s of board.sounds) {
+      i++;
+      if (progress) progress(i, total);
+      if (engine.buffers.has(s.id)) continue;
+      try {
+        let buf;
+        if (s.builtin) buf = await L.renderBuiltin(s.builtin, ctx.sampleRate);
+        else {
+          const f = await DB.get('files', s.id);
+          if (!f) continue;
+          buf = await decode(f.data.slice(0));
+        }
+        engine.buffers.set(s.id, buf);
+        s.durationSec = Math.round(buf.duration * 10) / 10;
+      } catch (e) {
+        console.warn('Sound konnte nicht geladen werden', s, e);
+      }
+    }
+  }
+
+  async function unlock() {
+    const btn = $('#unlockBtn');
+    btn.disabled = true;
+    setAudioSession();
+    kickSilentAudio();
+    if (!ctx) {
+      const C = window.AudioContext || window.webkitAudioContext;
+      ctx = new C({ latencyHint: 'interactive' });
+      engine = new L.AudioEngine(ctx);
+      engine.master.gain.value = board.settings.masterGain;
+      engine.onchange = () => startAnim();
+      ctx.onstatechange = updateLockedBanner;
+      // play one silent sample inside the gesture so iOS really opens the output
+      const b = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0);
+    }
+    try { await ctx.resume(); } catch (e) { /* ignore */ }
+    $('#unlockStatus').textContent = 'Lade Sounds …';
+    await loadAllSounds((i, n) => { $('#unlockStatus').textContent = 'Lade Sounds … ' + i + ' / ' + n; });
+    save();
+    unlocked = true;
+    $('#unlock').classList.add('hidden');
+    renderGrid();
+    updateLockedBanner();
+    requestWakeLock(true);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  }
+
+  function updateLockedBanner() {
+    const locked = unlocked && ctx && ctx.state !== 'running';
+    $('#lockedBanner').classList.toggle('show', !!locked);
+  }
+
+  async function relock() {
+    setAudioSession();
+    kickSilentAudio();
+    if (ctx) { try { await ctx.resume(); } catch (e) { /* ignore */ } }
+    updateLockedBanner();
+  }
+
+  // ---------------------------------------------------------- wake lock (M14)
+  async function requestWakeLock(showHint) {
+    if (!('wakeLock' in navigator)) {
+      wakeLockState = 'nicht unterstützt';
+      if (showHint) toast('Bildschirm bleibt evtl. nicht an: Auto-Sperre am iPhone auf „Nie“ stellen', 4500);
+      return;
+    }
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLockState = 'aktiv';
+      wakeLock.addEventListener('release', () => { wakeLockState = 'freigegeben'; });
+    } catch (e) {
+      wakeLockState = 'fehlgeschlagen (' + e.name + ')';
+      if (showHint) toast('Bildschirm bleibt evtl. nicht an: Auto-Sperre am iPhone auf „Nie“ stellen', 4500);
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !unlocked) return;
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}).then(updateLockedBanner);
+    setTimeout(updateLockedBanner, 400);
+    requestWakeLock(false);
+  });
+
+  // -------------------------------------------------------------- render
+  function applySettings() {
+    document.documentElement.style.setProperty('--cols', board.settings.columns);
+    $('#subtitle').textContent = board.settings.subtitle;
+  }
+
+  function renderTabs() {
+    const tabs = $('#tabs');
+    tabs.innerHTML = '';
+    board.pages.forEach(pg => {
+      const b = el('button', 'tab' + (pg.id === pageId ? ' active' : ''), esc(pg.name));
+      b.type = 'button';
+      b.onclick = () => { pageId = pg.id; save(); renderTabs(); renderGrid(); $('#gridWrap').scrollTop = 0; };
+      tabs.appendChild(b);
+    });
+    const add = el('button', 'tab add', '+ Seite');
+    add.type = 'button';
+    add.onclick = () => { const p = L.addPage(board, 'Seite ' + (board.pages.length + 1)); pageId = p.id; save(); renderAll(); openSettings(true); };
+    tabs.appendChild(add);
+  }
+
+  function renderGrid() {
+    const grid = $('#grid');
+    grid.innerHTML = '';
+    const page = currentPage();
+    page.padIds.forEach(id => {
+      const pad = L.findPad(board, id);
+      if (!pad) return;
+      const d = el('div', 'pad');
+      d.dataset.id = pad.id;
+      d.style.setProperty('--c', pad.color);
+      const hasSound = engine ? engine.hasSound(pad) : pad.soundIds.length > 0;
+      d.innerHTML =
+        '<div class="hit"><span class="handle" aria-label="Verschieben">≡</span>' +
+        '<span class="label">' + esc(pad.label) + '</span>' +
+        (hasSound ? '' : '<span class="nosnd">kein Sound</span>') +
+        '<div class="prog"><i></i></div></div>' +
+        '<div class="volrow"><span>🔈</span><input class="vol" type="range" min="0" max="1" step="0.01" aria-label="Lautstärke ' + esc(pad.label) + '"></div>';
+      const vol = d.querySelector('.vol');
+      vol.value = pad.gain;
+      vol.style.setProperty('--v', pad.gain);
+      vol.style.setProperty('--c', pad.color);
+      vol.addEventListener('input', () => {
+        pad.gain = Number(vol.value);
+        vol.style.setProperty('--v', pad.gain);
+        if (engine) engine.setPadGain(pad.id, pad.gain);
+        save();
+      });
+      grid.appendChild(d);
+    });
+    requestAnimationFrame(fitLabels);
+    if (!page.padIds.length) grid.appendChild(el('div', 'empty', mode === 'edit' ? 'Noch keine Pads auf dieser Seite.' : 'Keine Pads. „Live“ 1 Sekunde gedrückt halten zum Bearbeiten.'));
+    const add = el('button', 'addpad', '+ Pad');
+    add.type = 'button';
+    add.onclick = () => {
+      const pad = L.addPad(board, page.id, { label: 'Neues Pad', color: L.COLORS[board.pads.length % L.COLORS.length].v });
+      save(); renderGrid(); openPadEditor(pad.id);
+      requestAnimationFrame(() => { $('#gridWrap').scrollTop = $('#gridWrap').scrollHeight; });
+    };
+    grid.appendChild(add);
+    startAnim();
+  }
+
+  function renderAll() { applySettings(); renderTabs(); renderGrid(); }
+
+  // Shrinks a label until its longest word fits, so words are never broken in the middle (e.g. "GEWONNEN").
+  function fitLabels() {
+    const max = window.innerWidth >= 700 ? 24 : 19;
+    document.querySelectorAll('#grid .label').forEach(lb => {
+      let size = max;
+      lb.style.fontSize = size + 'px';
+      while (size > 11 && lb.scrollWidth > lb.clientWidth + 1) { size--; lb.style.fontSize = size + 'px'; }
+    });
+  }
+  window.addEventListener('resize', () => fitLabels());
+
+  // ------------------------------------------------- playback display (M9)
+  let animRunning = false;
+  function startAnim() {
+    if (animRunning || !engine) return;
+    animRunning = true;
+    requestAnimationFrame(tick);
+  }
+  function tick() {
+    let any = false;
+    document.querySelectorAll('#grid .pad').forEach(d => {
+      const id = d.dataset.id;
+      const playing = engine.isPlaying(id);
+      d.classList.toggle('playing', playing);
+      if (playing) { any = true; d.style.setProperty('--p', engine.progress(id).toFixed(3)); }
+    });
+    if (any || engine.anyPlaying()) requestAnimationFrame(tick);
+    else animRunning = false;
+  }
+
+  // ------------------------------------------------ pad triggering (M2/M10)
+  function gridScrolls() { const w = $('#gridWrap'); return w.scrollHeight > w.clientHeight + 2; }
+
+  function firePad(padId, padEl) {
+    const pad = L.findPad(board, padId);
+    if (!pad || !engine) return;
+    if (ctx.state !== 'running') { relock(); }
+    const r = engine.trigger(pad, board.settings.exclusive);
+    if (r === 'nosound') toast('Kein Sound auf „' + pad.label + '“ – im Bearbeiten-Modus zuweisen');
+    if (padEl) { padEl.classList.add('flash'); setTimeout(() => padEl.classList.remove('flash'), 120); }
+    startAnim();
+  }
+
+  const taps = new Map(); // pointerId -> {id, x, y, t, el}
+  const grid = $('#grid');
+  grid.addEventListener('pointerdown', e => {
+    const hit = e.target.closest('.hit');
+    if (!hit) return;
+    const padEl = hit.closest('.pad');
+    if (mode === 'edit') {
+      if (e.target.closest('.handle')) startDrag(e, padEl);
+      return;
+    }
+    if (!gridScrolls()) {
+      firePad(padEl.dataset.id, padEl);           // fits on screen: fire on touch
+    } else {
+      taps.set(e.pointerId, { id: padEl.dataset.id, x: e.clientX, y: e.clientY, t: performance.now(), el: padEl });
+    }
+  });
+  grid.addEventListener('pointermove', e => {
+    const t = taps.get(e.pointerId);
+    if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) > 10) taps.delete(e.pointerId);
+  });
+  grid.addEventListener('pointerup', e => {
+    const t = taps.get(e.pointerId);
+    taps.delete(e.pointerId);
+    if (t && performance.now() - t.t < 800) firePad(t.id, t.el);   // scrollable: fire on short tap
+  });
+  grid.addEventListener('pointercancel', e => taps.delete(e.pointerId));
+  $('#gridWrap').addEventListener('scroll', () => taps.clear(), { passive: true });
+  grid.addEventListener('click', e => {
+    if (mode !== 'edit') return;
+    const hit = e.target.closest('.hit');
+    if (!hit || e.target.closest('.handle')) return;
+    openPadEditor(hit.closest('.pad').dataset.id);
+  });
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
+  // --------------------------------------------------------- drag sort (M7)
+  function startDrag(e, padEl) {
+    e.preventDefault();
+    const handle = e.target.closest('.handle');
+    handle.setPointerCapture(e.pointerId);
+    padEl.classList.add('dragging');
+    const wrap = $('#gridWrap');
+    let scrollTimer = null, lastY = e.clientY;
+    const move = ev => {
+      lastY = ev.clientY;
+      const over = document.elementFromPoint(ev.clientX, ev.clientY);
+      const target = over && over.closest('#grid .pad');
+      if (target && target !== padEl) {
+        const r = target.getBoundingClientRect();
+        const after = ev.clientY > r.top + r.height / 2 || (ev.clientX > r.left + r.width / 2 && ev.clientY > r.top);
+        grid.insertBefore(padEl, after ? target.nextSibling : target);
+      }
+    };
+    scrollTimer = setInterval(() => {
+      const r = wrap.getBoundingClientRect();
+      if (lastY < r.top + 50) wrap.scrollTop -= 12;
+      else if (lastY > r.bottom - 50) wrap.scrollTop += 12;
+    }, 30);
+    const end = () => {
+      clearInterval(scrollTimer);
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      padEl.classList.remove('dragging');
+      currentPage().padIds = [...grid.querySelectorAll('.pad')].map(d => d.dataset.id);
+      save();
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+
+  // ------------------------------------------------------- live/edit (M10)
+  const modeBtn = $('#modeBtn');
+  let holdTimer = null;
+  let justEntered = false;   // the click that ends the 1 s hold must not leave edit mode again
+  modeBtn.addEventListener('pointerdown', e => {
+    if (mode === 'edit') { justEntered = false; return; }
+    e.preventDefault();
+    modeBtn.classList.add('holding');
+    holdTimer = setTimeout(() => { holdTimer = null; modeBtn.classList.remove('holding'); justEntered = true; setMode('edit'); }, 1000);
+  });
+  const cancelHold = () => { clearTimeout(holdTimer); holdTimer = null; modeBtn.classList.remove('holding'); };
+  modeBtn.addEventListener('pointerup', cancelHold);
+  modeBtn.addEventListener('pointerleave', cancelHold);
+  modeBtn.addEventListener('pointercancel', cancelHold);
+  modeBtn.addEventListener('click', () => {
+    if (justEntered) { justEntered = false; return; }
+    if (mode === 'edit') setMode('live');
+    else toast('Zum Bearbeiten „Live“ 1 Sekunde gedrückt halten');
+  });
+  function setMode(m) {
+    mode = m;
+    document.body.classList.toggle('edit', m === 'edit');
+    $('#modeText').textContent = m === 'edit' ? 'FERTIG' : 'LIVE';
+    $('#editBanner').classList.toggle('show', m === 'edit');
+    if (m === 'live') closeSheets();
+    renderGrid();
+  }
+
+  // ------------------------------------------------------------ STOP (M3)
+  const stopBtn = $('#stopBtn');
+  stopBtn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (engine) engine.stopAll(150);
+    if (ctx && ctx.state !== 'running') relock();
+    stopBtn.classList.add('flash');
+    setTimeout(() => stopBtn.classList.remove('flash'), 120);
+  });
+  $('#lockedBanner').addEventListener('click', relock);
+  $('#unlockBtn').addEventListener('click', () => unlock().catch(err => {
+    $('#unlockStatus').textContent = 'Fehler: ' + err.message;
+    $('#unlockBtn').disabled = false;
+  }));
+
+  // ------------------------------------------------------------- sheets
+  function openSheet(id) {
+    $('#scrim').classList.add('show');
+    $(id).classList.add('show');
+  }
+  function closeSheets() {
+    $('#scrim').classList.remove('show');
+    $('#padSheet').classList.remove('show');
+    $('#settingsSheet').classList.remove('show');
+  }
+  $('#scrim').addEventListener('click', closeSheets);
+
+  function ask(title, text, buttons) {
+    return new Promise(resolve => {
+      const sh = $('#askSheet');
+      sh.innerHTML = '<h3>' + esc(title) + '</h3><p class="small" style="font-size:14px">' + esc(text) + '</p>';
+      const row = el('div', 'row');
+      buttons.forEach(b => {
+        const btn = el('button', 'btn ' + (b.cls || ''), esc(b.label));
+        btn.type = 'button';
+        btn.style.flex = '1';
+        btn.onclick = () => { sh.classList.remove('show'); $('#askScrim').classList.remove('show'); resolve(b.value); };
+        row.appendChild(btn);
+      });
+      sh.appendChild(row);
+      $('#askScrim').classList.add('show');
+      sh.classList.add('show');
+    });
+  }
+
+  // ----------------------------------------------------- pad editor (M5-M7)
+  function openPadEditor(padId) {
+    const pad = L.findPad(board, padId);
+    if (!pad) return;
+    const sh = $('#padSheet');
+    const snd = pad.soundIds.length ? L.findSound(board, pad.soundIds[0]) : null;
+    const sndName = snd ? (snd.builtin ? 'Eingebaut: ' + snd.fileName : snd.fileName) + (snd.durationSec ? ' · ' + snd.durationSec + ' s' : '') : '– kein Sound –';
+    const pg = L.pageOfPad(board, pad.id);
+    sh.innerHTML =
+      '<h3>Pad bearbeiten <button class="btn" type="button" data-a="close">Fertig</button></h3>' +
+      '<label class="f">Name</label><input type="text" id="pName" maxlength="40" value="' + esc(pad.label) + '">' +
+      '<label class="f">Farbe</label><div class="swatches">' +
+        L.COLORS.map(c => '<button type="button" class="swatch' + (c.v.toLowerCase() === pad.color.toLowerCase() ? ' on' : '') + '" data-color="' + c.v + '" style="background:' + c.v + '" aria-label="' + c.name + '"></button>').join('') +
+      '</div>' +
+      '<label class="f">Sound</label>' +
+      '<div class="row"><div class="soundinfo">' + esc(sndName) + '</div><button class="btn" type="button" data-a="preview"' + (pad.soundIds.length ? '' : ' disabled') + '>▶</button></div>' +
+      '<div class="row"><button class="btn primary" type="button" data-a="upload" style="flex:1">Sound vom Handy wählen</button></div>' +
+      '<div class="row"><select id="pBuiltin"><option value="">Eingebauten Sound nehmen …</option>' +
+        Object.keys(L.BUILTINS).map(k => '<option value="b_' + k + '">' + L.BUILTINS[k] + '</option>').join('') +
+        '<option value="none">Kein Sound</option></select></div>' +
+      '<label class="f">Wenn das Pad noch läuft und erneut angetippt wird</label>' +
+      '<div class="seg" id="pRetrig">' +
+        [['overlap', 'Drüber spielen'], ['restart', 'Neu starten'], ['stop', 'Stoppen']].map(([v, t]) => '<button type="button" data-v="' + v + '" class="' + (pad.retrigger === v ? 'on' : '') + '">' + t + '</button>').join('') +
+      '</div>' +
+      (board.pages.length > 1 ? '<label class="f">Seite</label><div class="row"><select id="pPage">' +
+        board.pages.map(p => '<option value="' + p.id + '"' + (pg && pg.id === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></div>' : '') +
+      '<h4>Pad entfernen</h4><button class="btn danger wide" type="button" data-a="delete">Pad löschen</button>';
+
+    const name = sh.querySelector('#pName');
+    name.addEventListener('input', () => { pad.label = name.value.slice(0, 40); save(); renderGridKeepScroll(); });
+    sh.querySelectorAll('.swatch').forEach(b => b.onclick = () => {
+      pad.color = b.dataset.color; save(); renderGridKeepScroll();
+      sh.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b));
+    });
+    sh.querySelectorAll('#pRetrig button').forEach(b => b.onclick = () => {
+      pad.retrigger = b.dataset.v; save();
+      sh.querySelectorAll('#pRetrig button').forEach(x => x.classList.toggle('on', x === b));
+    });
+    sh.querySelector('#pBuiltin').onchange = e => {
+      const v = e.target.value;
+      if (!v) return;
+      setPadSounds(pad, v === 'none' ? [] : [v]);
+      openPadEditor(pad.id);
+    };
+    const pPage = sh.querySelector('#pPage');
+    if (pPage) pPage.onchange = () => { L.movePadToPage(board, pad.id, pPage.value); save(); renderGridKeepScroll(); toast('Pad verschoben nach „' + pPage.options[pPage.selectedIndex].text + '“'); };
+    sh.querySelector('[data-a=close]').onclick = closeSheets;
+    sh.querySelector('[data-a=preview]').onclick = () => { if (engine) { engine.trigger(Object.assign({}, pad, { retrigger: 'restart' }), false); startAnim(); } };
+    sh.querySelector('[data-a=upload]').onclick = () => {
+      const inp = $('#soundFile');
+      inp.value = '';
+      inp.onchange = () => { if (inp.files[0]) uploadSound(pad, inp.files[0]); };
+      inp.click();
+    };
+    sh.querySelector('[data-a=delete]').onclick = async () => {
+      const ok = await ask('Pad löschen?', '„' + pad.label + '“ wird mit seinem Sound gelöscht.', [{ label: 'Abbrechen', value: false }, { label: 'Löschen', value: true, cls: 'primary' }]);
+      if (!ok) return;
+      engine && engine.forgetPad(pad.id);
+      const orphans = L.removePad(board, pad.id);
+      await deleteFiles(orphans);
+      save(); closeSheets(); renderGridKeepScroll();
+    };
+    openSheet('#padSheet');
+  }
+
+  function renderGridKeepScroll() { const w = $('#gridWrap'); const s = w.scrollTop; renderGrid(); w.scrollTop = s; }
+
+  async function deleteFiles(ids) {
+    for (const id of ids) { engine && engine.buffers.delete(id); try { await DB.del('files', id); } catch (e) { /* ignore */ } }
+  }
+
+  async function setPadSounds(pad, ids) {
+    pad.soundIds = ids;
+    const orphans = L.removeOrphanSounds(board);
+    await deleteFiles(orphans);
+    save(); renderGridKeepScroll();
+  }
+
+  async function uploadSound(pad, file) {
+    toast('Lade „' + file.name + '“ …');
+    try {
+      const data = await file.arrayBuffer();
+      const buf = await decode(data.slice(0));
+      const id = L.newId('s');
+      await DB.put('files', id, { data, type: file.type, name: file.name });
+      engine.buffers.set(id, buf);
+      board.sounds.push({ id, fileName: file.name.slice(0, 120), builtin: null, durationSec: Math.round(buf.duration * 10) / 10 });
+      if (pad.label === 'Neues Pad') pad.label = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 40);
+      await setPadSounds(pad, [id]);
+      toast('Sound gespeichert (' + (Math.round(buf.duration * 10) / 10) + ' s)');
+      openPadEditor(pad.id);
+    } catch (e) {
+      toast('Datei konnte nicht gelesen werden. MP3, M4A oder WAV verwenden.', 4000);
+    }
+  }
+
+  // ------------------------------------------------------------ settings
+  function openSettings(focusPages) {
+    const sh = $('#settingsSheet');
+    const s = board.settings;
+    const iosNote = isIOS && !isStandalone()
+      ? '<p class="small" style="color:#ffd166">Du bist im Safari-Tab. Für den Turniertag die App über Teilen → „Zum Home-Bildschirm“ installieren und Sounds dort importieren: Home-Bildschirm-App und Safari haben getrennte Speicher, und Safari löscht Daten nach 7 Tagen ohne Nutzung.</p>' : '';
+    sh.innerHTML =
+      '<h3>Einstellungen <button class="btn" type="button" data-a="close">Fertig</button></h3>' +
+      '<label class="f">Untertitel</label><input type="text" id="sSub" maxlength="60" value="' + esc(s.subtitle) + '">' +
+      '<label class="f">Spalten</label><div class="seg" id="sCols">' + [2, 3, 4].map(n => '<button type="button" data-v="' + n + '" class="' + (s.columns === n ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' +
+      '<label class="f">Master-Lautstärke</label><input type="range" id="sMaster" min="0" max="1" step="0.01" value="' + s.masterGain + '" style="--v:' + s.masterGain + '">' +
+      '<label class="check"><input type="checkbox" id="sExcl"' + (s.exclusive ? ' checked' : '') + '> Nur ein Sound gleichzeitig</label>' +
+      '<h4 id="pagesHead">Seiten</h4><div id="sPages"></div><button class="btn wide" type="button" data-a="addpage">+ Seite</button>' +
+      '<h4>Soundpaket (Backup und Teilen)</h4>' + iosNote +
+      '<div class="row"><button class="btn primary" type="button" data-a="share" style="flex:1">Exportieren / Teilen</button><button class="btn" type="button" data-a="download" style="flex:1">Als Datei speichern</button></div>' +
+      '<div class="row"><button class="btn wide" type="button" data-a="import">Soundpaket importieren</button></div>' +
+      '<p class="small">Enthält alle Pads, Seiten und Sounds in einer Datei. Nach jeder Änderung neu exportieren und sichern.</p>' +
+      '<h4>Soundcheck</h4><div class="row"><button class="btn wide" type="button" data-a="tone">Testton abspielen (1 kHz)</button></div>' +
+      '<h4>Diagnose</h4><div class="diag" id="diag">…</div><div class="row" style="margin-top:8px"><button class="btn" type="button" data-a="diag" style="flex:1">Aktualisieren</button></div>' +
+      '<h4>Zurücksetzen</h4><button class="btn danger wide" type="button" data-a="reset">Alles löschen und Startboard laden</button>' +
+      '<p class="small">Version ' + L.APP_VERSION + '</p>';
+
+    sh.querySelector('#sSub').addEventListener('input', e => { s.subtitle = e.target.value.slice(0, 60); applySettings(); save(); });
+    sh.querySelectorAll('#sCols button').forEach(b => b.onclick = () => {
+      s.columns = Number(b.dataset.v); applySettings(); renderGridKeepScroll(); save();
+      sh.querySelectorAll('#sCols button').forEach(x => x.classList.toggle('on', x === b));
+    });
+    const m = sh.querySelector('#sMaster');
+    m.addEventListener('input', () => { s.masterGain = Number(m.value); m.style.setProperty('--v', m.value); engine && engine.setMaster(s.masterGain); save(); });
+    sh.querySelector('#sExcl').onchange = e => { s.exclusive = e.target.checked; save(); };
+    renderPageList();
+    sh.querySelector('[data-a=close]').onclick = closeSheets;
+    sh.querySelector('[data-a=addpage]').onclick = () => { const p = L.addPage(board, 'Seite ' + (board.pages.length + 1)); pageId = p.id; save(); renderAll(); renderPageList(); };
+    sh.querySelector('[data-a=share]').onclick = () => exportPack(true);
+    sh.querySelector('[data-a=download]').onclick = () => exportPack(false);
+    sh.querySelector('[data-a=import]').onclick = () => {
+      const inp = $('#packFile');
+      inp.value = '';
+      inp.onchange = () => { if (inp.files[0]) importPack(inp.files[0]); };
+      inp.click();
+    };
+    sh.querySelector('[data-a=tone]').onclick = playTestTone;
+    sh.querySelector('[data-a=diag]').onclick = updateDiag;
+    sh.querySelector('[data-a=reset]').onclick = resetAll;
+    updateDiag();
+    openSheet('#settingsSheet');
+    if (focusPages) setTimeout(() => sh.querySelector('#pagesHead').scrollIntoView({ block: 'start' }), 220);
+  }
+  $('#settingsBtn').addEventListener('click', () => openSettings(false));
+
+  function renderPageList() {
+    const box = document.querySelector('#sPages');
+    if (!box) return;
+    box.innerHTML = '';
+    board.pages.forEach(pg => {
+      const row = el('div', 'row pagerow');
+      row.innerHTML = '<input type="text" maxlength="30" value="' + esc(pg.name) + '"><span class="small">' + pg.padIds.length + ' Pads</span><button class="btn danger" type="button" aria-label="Seite löschen">✕</button>';
+      row.querySelector('input').addEventListener('input', e => { pg.name = e.target.value.slice(0, 30) || 'Seite'; save(); renderTabs(); });
+      const del = row.querySelector('button');
+      del.disabled = board.pages.length <= 1;
+      del.onclick = async () => {
+        const ok = await ask('Seite löschen?', '„' + pg.name + '“ wird mit ' + pg.padIds.length + ' Pads und deren Sounds gelöscht.', [{ label: 'Abbrechen', value: false }, { label: 'Löschen', value: true, cls: 'primary' }]);
+        if (!ok) return;
+        pg.padIds.forEach(id => engine && engine.forgetPad(id));
+        const orphans = L.removePage(board, pg.id) || [];
+        await deleteFiles(orphans);
+        if (pageId === pg.id) pageId = board.pages[0].id;
+        save(); renderAll(); renderPageList();
+      };
+      box.appendChild(row);
+    });
+  }
+
+  function playTestTone() {
+    if (!engine) return;
+    engine.trigger(L.makePad({ id: '__testtone', soundIds: ['b_tone'], retrigger: 'restart', gain: 1 }), false);
+  }
+
+  async function updateDiag() {
+    const d = document.querySelector('#diag');
+    if (!d) return;
+    const ua = navigator.userAgent;
+    const iosV = (ua.match(/OS (\d+[_.]\d+(?:[_.]\d+)?) like Mac/) || [])[1];
+    const safariV = (ua.match(/Version\/([\d.]+)/) || [])[1];
+    let est = '–', persisted = '–';
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        const e = await navigator.storage.estimate();
+        est = (e.usage / 1048576).toFixed(1) + ' MB von ' + (e.quota / 1048576).toFixed(0) + ' MB';
+      }
+      if (navigator.storage && navigator.storage.persisted) persisted = (await navigator.storage.persisted()) ? 'ja' : 'nein';
+    } catch (e) { /* ignore */ }
+    const lines = [
+      'App-Version:      ' + L.APP_VERSION,
+      'iOS:              ' + (iosV ? iosV.replace(/_/g, '.') : (isIOS ? 'unbekannt' : 'kein iOS')) + (safariV ? ' (Safari ' + safariV + ')' : ''),
+      'Start als App:    ' + (isStandalone() ? 'ja (Home-Bildschirm)' : 'nein (Browser-Tab)'),
+      'AudioContext:     ' + (ctx ? ctx.state + ', ' + ctx.sampleRate + ' Hz' + (ctx.baseLatency != null ? ', Latenz ' + Math.round(ctx.baseLatency * 1000) + ' ms' : '') : 'noch nicht gestartet'),
+      'audioSession:     ' + (navigator.audioSession ? 'ja (' + navigator.audioSession.type + ')' : 'nein, Fallback stilles Audio'),
+      'Wake Lock:        ' + wakeLockState,
+      'Speicher:         ' + est + ', dauerhaft: ' + persisted,
+      'Board:            ' + board.pages.length + ' Seiten, ' + board.pads.length + ' Pads, ' + board.sounds.filter(s => !s.builtin).length + ' eigene Sounds',
+      'Geladene Sounds:  ' + (engine ? engine.buffers.size : 0),
+      'Service Worker:   ' + (navigator.serviceWorker && navigator.serviceWorker.controller ? 'aktiv (offline bereit)' : 'nicht aktiv')
+    ];
+    d.textContent = lines.join('\n');
+  }
+
+  // --------------------------------------------------------- sound pack (M12)
+  function packName() { return 'landwehr-darts-sounds_' + new Date().toISOString().slice(0, 10) + '.json'; }
+
+  async function exportPack(share) {
+    try {
+      toast('Erstelle Soundpaket …');
+      const pack = await L.buildPack(board, id => DB.get('files', id));
+      const json = JSON.stringify(pack);
+      const name = packName();
+      const file = new File([json], name, { type: 'application/json' });
+      if (share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'Landwehr Darts Soundpaket' });
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return;
+        }
+      }
+      const url = URL.createObjectURL(file);
+      const a = el('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast('Gespeichert: ' + name + ' (' + (json.length / 1048576).toFixed(1) + ' MB)', 3500);
+    } catch (e) {
+      toast('Export fehlgeschlagen: ' + e.message, 4000);
+    }
+  }
+
+  async function importPack(file) {
+    let pack;
+    try {
+      pack = L.parsePack(JSON.parse(await file.text()));
+    } catch (e) {
+      toast('Import fehlgeschlagen: ' + (e instanceof SyntaxError ? 'Datei ist kein Soundpaket' : e.message), 4000);
+      return;
+    }
+    const nPads = pack.board.pads.length, nSounds = pack.files.size;
+    const how = await ask('Soundpaket importieren',
+      nPads + ' Pads und ' + nSounds + (nSounds === 1 ? ' eigener Sound' : ' eigene Sounds') + '. Aktuelles Board ersetzen oder die Pads ergänzen?',
+      [{ label: 'Abbrechen', value: null }, { label: 'Ergänzen', value: 'merge' }, { label: 'Ersetzen', value: 'replace', cls: 'primary' }]);
+    if (!how) return;
+    try {
+      engine.stopAll(100);
+      if (how === 'replace') {
+        await DB.clear('files');
+        [...engine.buffers.keys()].forEach(id => { if (!id.startsWith('b_')) engine.buffers.delete(id); });
+        for (const [id, f] of pack.files) await DB.put('files', id, { data: f.data, type: f.type });
+        board = pack.board;
+      } else {
+        const res = L.mergeBoards(board, pack.board);
+        for (const [oldId, f] of pack.files) await DB.put('files', res.soundMap.get(oldId), { data: f.data, type: f.type });
+        board = res.board;
+      }
+      if (!board.pages.find(p => p.id === pageId)) pageId = board.pages[0].id;
+      engine.setMaster(board.settings.masterGain);
+      await loadAllSounds();
+      save(); closeSheets(); renderAll();
+      toast('Importiert: ' + nPads + ' Pads, ' + nSounds + (nSounds === 1 ? ' Sound' : ' Sounds'), 3000);
+    } catch (e) {
+      toast('Import fehlgeschlagen: ' + e.message, 4000);
+    }
+  }
+
+  async function resetAll() {
+    const ok = await ask('Alles löschen?', 'Alle Pads, Seiten und eigenen Sounds auf diesem Gerät werden gelöscht. Vorher ein Soundpaket exportieren, wenn du sie behalten willst.',
+      [{ label: 'Abbrechen', value: false }, { label: 'Alles löschen', value: true, cls: 'primary' }]);
+    if (!ok) return;
+    engine && engine.stopAll(50);
+    await DB.clear('files');
+    board = L.defaultBoard();
+    pageId = board.pages[0].id;
+    if (engine) {
+      [...engine.buffers.keys()].forEach(id => { if (!id.startsWith('b_')) engine.buffers.delete(id); });
+      engine.setMaster(board.settings.masterGain);
+      await loadAllSounds();
+    }
+    save(); closeSheets(); renderAll();
+    toast('Startboard geladen');
+  }
+
+  // ------------------------------------------------------ service worker (M11)
+  function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const offer = w => {
+        const pill = $('#updatePill');
+        pill.classList.add('show');
+        pill.onclick = () => {
+          if (engine && engine.anyPlaying()) { toast('Erst nach dem Sound aktualisieren'); return; }
+          w.postMessage('skipWaiting');
+        };
+      };
+      if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
+      });
+    }).catch(e => console.warn('SW', e));
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+  }
+
+  // ------------------------------------------------------------------ boot
+  async function boot() {
+    if (isIOS && !isStandalone()) {
+      const h = $('#installHint');
+      h.hidden = false;
+      h.textContent = 'Tipp für den Turniertag: Erst über Teilen → „Zum Home-Bildschirm“ installieren und die App von dort starten. Sounds, die du hier im Safari-Tab lädst, fehlen sonst in der installierten App.';
+    }
+    try {
+      await DB.open();
+      const saved = await DB.get('kv', 'board');
+      if (saved) board = L.normalizeBoard(saved);
+      const ui = await DB.get('kv', 'ui');
+      if (ui && board.pages.find(p => p.id === ui.pageId)) pageId = ui.pageId;
+      else pageId = board.pages[0].id;
+    } catch (e) {
+      console.warn('Speicher nicht verfügbar', e);
+      $('#unlockStatus').textContent = 'Achtung: Speicher nicht verfügbar (privates Surfen?). Änderungen gehen beim Schließen verloren.';
+    }
+    renderAll();
+    registerSW();
+  }
+  boot();
+  window.LDSApp = { get board() { return board; }, get engine() { return engine; }, get ctx() { return ctx; }, setMode, firePad };
+})();
+</script>
+</body>
+</html>

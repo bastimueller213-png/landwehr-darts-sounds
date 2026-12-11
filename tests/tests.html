@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tests – Landwehr Darts Sounds</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #111; color: #eee; padding: 16px; }
+  li { margin: 4px 0; font-family: Consolas, monospace; font-size: 13px; }
+  .ok { color: #5c5; } .fail { color: #f55; }
+  #sum { font-size: 20px; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Tests: Datenmodell und Audio-Engine</h1>
+<p>Lädt den Kern aus <code>../index.html</code> (Script <code>#core</code>) und prüft ihn. Läuft im Browser, ohne Installation.</p>
+<div id="sum">läuft …</div>
+<ul id="out"></ul>
+<script>
+'use strict';
+const results = [];
+function report(name, ok, detail) {
+  results.push({ name, ok, detail });
+  const li = document.createElement('li');
+  li.className = ok ? 'ok' : 'fail';
+  li.textContent = (ok ? '✔ ' : '✘ ') + name + (detail ? '  — ' + detail : '');
+  document.getElementById('out').appendChild(li);
+}
+async function test(name, fn) {
+  try { const d = await fn(); report(name, true, d || ''); }
+  catch (e) { report(name, false, e && e.message ? e.message : String(e)); }
+}
+function assert(c, msg) { if (!c) throw new Error(msg || 'assert'); }
+function eq(a, b, msg) { if (a !== b) throw new Error((msg || '') + ' erwartet ' + JSON.stringify(b) + ', ist ' + JSON.stringify(a)); }
+
+async function loadCore() {
+  const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const code = doc.getElementById('core').textContent;
+  (0, eval)(code);
+  if (!window.LDS) throw new Error('Kern nicht geladen');
+}
+
+// --- audio helpers ---------------------------------------------------------
+const SR = 44100;
+function constBuffer(ctx, value, sec) {
+  const b = ctx.createBuffer(1, Math.round(sec * SR), SR);
+  b.getChannelData(0).fill(value);
+  return b;
+}
+function render(sec, setup) {
+  const ctx = new OfflineAudioContext(1, Math.round(sec * SR), SR);
+  const eng = new LDS.AudioEngine(ctx);
+  eng.master.gain.value = 1;
+  setup(ctx, eng);
+  return ctx.startRendering();
+}
+function rmsAt(buf, from, to) {
+  const d = buf.getChannelData(0);
+  let s = 0, n = 0;
+  for (let i = Math.round(from * SR); i < Math.round(to * SR); i++) { s += d[i] * d[i]; n++; }
+  return Math.sqrt(s / n);
+}
+function peak(buf, from, to) {
+  const d = buf.getChannelData(0);
+  let p = 0;
+  for (let i = Math.round(from * SR); i < Math.min(d.length, Math.round(to * SR)); i++) p = Math.max(p, Math.abs(d[i]));
+  return p;
+}
+
+async function run() {
+  await loadCore();
+  const L = LDS;
+
+  // ===================== data model =====================
+  await test('Startboard ist gültig und normalize ist idempotent', () => {
+    const b = L.defaultBoard();
+    const n = L.normalizeBoard(b);
+    eq(JSON.stringify(n), JSON.stringify(L.normalizeBoard(n)), 'idempotent');
+    eq(n.pads.length, 8); eq(n.pages.length, 3);
+    eq(n.sounds.filter(s => s.builtin).length, 4, 'eingebaute Sounds');
+  });
+  await test('normalize: Unsinn wird abgelehnt', () => {
+    let threw = 0;
+    for (const x of [null, 5, 'a', {}, { pads: [] }]) { try { L.normalizeBoard(x); } catch (e) { threw++; } }
+    eq(threw, 5);
+  });
+  await test('normalize: Grenzen, fehlende Seite, doppelte IDs, unbekannte Sounds', () => {
+    const n = L.normalizeBoard({
+      version: 1, settings: { columns: 9, masterGain: 7 },
+      pages: [{ id: 'a', name: 'A', padIds: ['x', 'x', 'nope'] }],
+      pads: [{ id: 'x', label: 'X', gain: 5, retrigger: 'quatsch', soundIds: ['b_gong', 'ghost'] }, { id: 'x' }, { id: 'y', label: 'Y' }],
+      sounds: []
+    });
+    eq(n.settings.columns, 4); eq(n.settings.masterGain, 1);
+    eq(n.pads.length, 2, 'doppelte ID entfernt');
+    eq(n.pads[0].gain, 1); eq(n.pads[0].retrigger, 'overlap');
+    eq(JSON.stringify(n.pads[0].soundIds), '["b_gong"]');
+    eq(JSON.stringify(n.pages[0].padIds), '["x","y"]', 'Pad ohne Seite landet auf Seite 1');
+  });
+  await test('movePad sortiert (M7)', () => {
+    const b = L.defaultBoard();
+    L.movePad(b, 'turnier', 0, 2);
+    eq(b.pages[0].padIds.slice(0, 3).join(), 'pHighFinish,pBull,p180');
+    eq(L.movePad(b, 'turnier', 0, 99), false);
+  });
+  await test('removePad räumt nicht mehr genutzte Dateien auf', () => {
+    const b = L.defaultBoard();
+    b.sounds.push({ id: 's1', fileName: 'a.mp3', builtin: null, durationSec: 1 });
+    L.findPad(b, 'p180').soundIds = ['s1'];
+    const orphans = L.removePad(b, 'p180');
+    eq(JSON.stringify(orphans), '["s1"]');
+    assert(!b.pages[0].padIds.includes('p180'));
+    assert(b.sounds.some(s => s.id === 'b_fanfare'), 'eingebaute bleiben');
+  });
+  await test('removePage löscht Seite mit Pads, letzte Seite bleibt', () => {
+    const b = L.defaultBoard();
+    L.removePage(b, 'stimmung');
+    eq(b.pages.length, 2); assert(!L.findPad(b, 'pStimmung'));
+    L.removePage(b, 'einlauf');
+    eq(L.removePage(b, 'turnier'), null); eq(b.pages.length, 1);
+  });
+  await test('Retrigger-Logik (M5)', () => {
+    eq(L.retriggerAction('overlap', false), 'play');
+    eq(L.retriggerAction('overlap', true), 'play');
+    eq(L.retriggerAction('restart', true), 'restart');
+    eq(L.retriggerAction('stop', true), 'stop');
+    eq(L.retriggerAction('stop', false), 'play');
+  });
+  await test('Base64 hin und zurück (100 kB Zufall)', () => {
+    const a = new Uint8Array(100000);
+    for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 256) | 0;
+    const back = new Uint8Array(L.base64ToArrayBuffer(L.arrayBufferToBase64(a.buffer)));
+    eq(back.length, a.length);
+    for (let i = 0; i < a.length; i++) if (a[i] !== back[i]) throw new Error('Byte ' + i);
+  });
+  await test('Soundpaket: Export → JSON → Import ergibt dasselbe (M12)', async () => {
+    const b = L.defaultBoard();
+    b.sounds.push({ id: 's1', fileName: '180_jingle.m4a', builtin: null, durationSec: 4.2 });
+    L.findPad(b, 'p180').soundIds = ['s1'];
+    b.settings.subtitle = 'Test';
+    const bytes = new Uint8Array([1, 2, 3, 250, 0, 77]);
+    const pack = await L.buildPack(b, async id => id === 's1' ? { data: bytes.buffer, type: 'audio/mp4' } : null);
+    const parsed = L.parsePack(JSON.parse(JSON.stringify(pack)));
+    eq(parsed.board.settings.subtitle, 'Test');
+    eq(L.findPad(parsed.board, 'p180').soundIds[0], 's1');
+    eq(Array.from(new Uint8Array(parsed.files.get('s1').data)).join(), '1,2,3,250,0,77');
+    eq(parsed.files.get('s1').type, 'audio/mp4');
+  });
+  await test('Soundpaket: fehlende Datei → Pad ohne Sound, fremde Datei abgelehnt', async () => {
+    const b = L.defaultBoard();
+    b.sounds.push({ id: 's1', fileName: 'x.mp3', builtin: null });
+    L.findPad(b, 'p180').soundIds = ['s1'];
+    const pack = await L.buildPack(b, async () => null);
+    const parsed = L.parsePack(pack);
+    eq(L.findPad(parsed.board, 'p180').soundIds.length, 0);
+    let threw = false; try { L.parsePack({ format: 'other' }); } catch (e) { threw = true; }
+    assert(threw);
+  });
+  await test('Import „ergänzen“: neue IDs, Seiten gleichen Namens zusammengeführt', () => {
+    const base = L.defaultBoard();
+    const inc = L.defaultBoard();
+    inc.sounds.push({ id: 's1', fileName: 'x.mp3', builtin: null });
+    L.findPad(inc, 'p180').soundIds = ['s1'];
+    inc.pages.push({ id: 'neu', name: 'Party', padIds: [] });
+    const { board, soundMap } = L.mergeBoards(base, inc);
+    eq(board.pads.length, 16);
+    eq(board.pages.length, 4, 'Turnier/Stimmung/Einlauf zusammengeführt, Party neu');
+    eq(board.pages[0].padIds.length, 12);
+    const ids = new Set(board.pads.map(p => p.id));
+    eq(ids.size, 16, 'IDs eindeutig');
+    const newS = soundMap.get('s1');
+    assert(newS && newS !== 's1' && board.sounds.some(s => s.id === newS), 'Sound neu verknüpft');
+    eq(soundMap.get('b_gong'), 'b_gong');
+  });
+
+  // ===================== audio engine =====================
+  await test('Eingebaute Sounds werden erzeugt (Testton, Gong, Tusch, Fanfare)', async () => {
+    const out = [];
+    for (const k of Object.keys(L.BUILTINS)) {
+      const b = await L.renderBuiltin(k, SR);
+      const p = peak(b, 0, b.duration);
+      assert(b.duration > 0.5, k + ' zu kurz');
+      assert(p > 0.4 && p <= 0.81, k + ' Pegel ' + p.toFixed(2));
+      out.push(k + ' ' + b.duration.toFixed(1) + ' s');
+    }
+    return out.join(', ');
+  });
+  await test('Pad-Lautstärke wirkt linear (M8)', async () => {
+    const level = async g => {
+      const buf = await render(0.5, (ctx, eng) => {
+        eng.buffers.set('s', constBuffer(ctx, 0.05, 0.5));
+        eng.play(L.makePad({ id: 'a', soundIds: ['s'], gain: g }));
+      });
+      return rmsAt(buf, 0.2, 0.4);
+    };
+    const full = await level(1), half = await level(0.5);
+    const ratio = half / full;
+    assert(Math.abs(ratio - 0.5) < 0.03, 'Verhältnis ' + ratio.toFixed(3));
+    return 'Verhältnis 0,5 → ' + ratio.toFixed(3);
+  });
+  await test('Master-Lautstärke wirkt (M8)', async () => {
+    const level = async m => {
+      const buf = await render(0.5, (ctx, eng) => {
+        eng.master.gain.value = m;
+        eng.buffers.set('s', constBuffer(ctx, 0.05, 0.5));
+        eng.play(L.makePad({ id: 'a', soundIds: ['s'] }));
+      });
+      return rmsAt(buf, 0.2, 0.4);
+    };
+    const r = (await level(0.25)) / (await level(1));
+    assert(Math.abs(r - 0.25) < 0.02, 'Verhältnis ' + r.toFixed(3));
+  });
+  await test('Limiter: 5 laute Sounds gleichzeitig bleiben unter 0 dBFS (M4)', async () => {
+    const buf = await render(1, (ctx, eng) => {
+      eng.buffers.set('s', constBuffer(ctx, 0.9, 1));
+      for (let i = 0; i < 5; i++) eng.play(L.makePad({ id: 'p' + i, soundIds: ['s'] }));
+    });
+    const p = peak(buf, 0.05, 1);
+    assert(p < 1.0, 'Spitze ' + p.toFixed(3));
+    return 'Summe ohne Limiter 4,5 → Spitze ' + p.toFixed(3) + ' (Anfang 0–50 ms: ' + peak(buf, 0, 0.05).toFixed(3) + ')';
+  });
+  await test('STOPP blendet in ca. 150 ms aus (M3)', async () => {
+    const ctx = new OfflineAudioContext(1, SR * 1.5, SR);
+    const eng = new L.AudioEngine(ctx);
+    eng.master.gain.value = 1;
+    eng.buffers.set('s', constBuffer(ctx, 0.05, 1.5));
+    eng.play(L.makePad({ id: 'a', soundIds: ['s'] }));
+    eng.play(L.makePad({ id: 'b', soundIds: ['s'] }));
+    ctx.suspend(0.5).then(() => { eng.stopAll(150); ctx.resume(); });
+    const buf = await ctx.startRendering();
+    const before = rmsAt(buf, 0.4, 0.49), mid = rmsAt(buf, 0.56, 0.58), after = peak(buf, 0.7, 1.5);
+    assert(before > 0.05, 'vorher ' + before);
+    assert(mid > 0.005 && mid < before, 'kein Ausblenden, Mitte ' + mid);
+    assert(after < 0.001, 'nachher noch ' + after);
+    return 'vorher ' + before.toFixed(3) + ', bei 60–80 ms ' + mid.toFixed(3) + ', ab 200 ms ' + after.toFixed(4);
+  });
+  await test('Überlagern, Neu starten, Stoppen am Pad (M4/M5)', async () => {
+    const ctx = new OfflineAudioContext(1, SR, SR);
+    const eng = new L.AudioEngine(ctx);
+    eng.buffers.set('s', constBuffer(ctx, 0.1, 1));
+    const over = L.makePad({ id: 'o', soundIds: ['s'], retrigger: 'overlap' });
+    eng.trigger(over); eng.trigger(over);
+    eq(eng.activeVoices('o').length, 2, 'overlap');
+    const rs = L.makePad({ id: 'r', soundIds: ['s'], retrigger: 'restart' });
+    eng.trigger(rs); eq(eng.trigger(rs), 'restart');
+    eq(eng.activeVoices('r').length, 1, 'restart');
+    const st = L.makePad({ id: 's', soundIds: ['s'], retrigger: 'stop' });
+    eng.trigger(st); eq(eng.trigger(st), 'stop');
+    eq(eng.activeVoices('s').length, 0, 'stop');
+    eq(eng.trigger(L.makePad({ id: 'n', soundIds: [] })), 'nosound');
+  });
+  await test('Nur ein Sound gleichzeitig (Einstellung exclusive)', async () => {
+    const ctx = new OfflineAudioContext(1, SR, SR);
+    const eng = new L.AudioEngine(ctx);
+    eng.buffers.set('s', constBuffer(ctx, 0.1, 1));
+    eng.trigger(L.makePad({ id: 'a', soundIds: ['s'] }), true);
+    eng.trigger(L.makePad({ id: 'b', soundIds: ['s'] }), true);
+    eq(eng.isPlaying('a'), false); eq(eng.isPlaying('b'), true);
+  });
+  await test('Start-/Endpunkt wird beachtet (vorbereitet für K3)', async () => {
+    const buf = await render(1, (ctx, eng) => {
+      eng.buffers.set('s', constBuffer(ctx, 0.05, 1));
+      eng.play(L.makePad({ id: 'a', soundIds: ['s'], startSec: 0.2, endSec: 0.5 }));
+    });
+    assert(rmsAt(buf, 0.1, 0.25) > 0.04, 'spielt am Anfang');
+    assert(peak(buf, 0.35, 1) < 0.001, 'endet nach 0,3 s');
+  });
+
+  const failed = results.filter(r => !r.ok).length;
+  const sum = document.getElementById('sum');
+  sum.textContent = failed ? failed + ' von ' + results.length + ' Tests fehlgeschlagen' : 'Alle ' + results.length + ' Tests bestanden';
+  sum.className = failed ? 'fail' : 'ok';
+  window.testResults = { total: results.length, failed, results };
+}
+run().catch(e => { document.getElementById('sum').textContent = 'Abbruch: ' + e.message; window.testResults = { error: e.message }; });
+</script>
+</body>
+</html>
