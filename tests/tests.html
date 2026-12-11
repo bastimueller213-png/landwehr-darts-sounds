@@ -186,6 +186,19 @@ async function run() {
     }
     return out.join(', ');
   });
+  await test('WAV-Umwandlung für Ausweich-Modus „Einfach“ (hin und zurück)', async () => {
+    const b = await L.renderBuiltin('gong', SR);
+    const wav = L.bufferToWav(b);
+    assert(wav.byteLength === 44 + b.length * 2, 'Größe ' + wav.byteLength);
+    const oc = new OfflineAudioContext(1, 1, SR);
+    const d = await oc.decodeAudioData(wav.slice(0));
+    assert(Math.abs(d.duration - b.duration) < 0.01, 'Dauer ' + d.duration);
+    const x = b.getChannelData(0), y = d.getChannelData(0);
+    let maxErr = 0;
+    for (let i = 0; i < x.length; i += 97) maxErr = Math.max(maxErr, Math.abs(x[i] - y[i]));
+    assert(maxErr < 0.001, 'Abweichung ' + maxErr);
+    return (wav.byteLength / 1024).toFixed(0) + ' kB, Abweichung ' + maxErr.toExponential(1);
+  });
   await test('Pad-Lautstärke wirkt linear (M8)', async () => {
     const level = async g => {
       const buf = await render(0.5, (ctx, eng) => {

@@ -346,7 +346,7 @@ body.edit .addpad { display: block; }
 <script id="core">
 'use strict';
 (function (global) {
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const PACK_FORMAT = 'landwehr-darts-soundpack';
   const COLORS = [
     { name: 'Rot', v: '#E53935' }, { name: 'Grün', v: '#2E9E4F' }, { name: 'Gold', v: '#D4A017' },
@@ -629,6 +629,12 @@ body.edit .addpad { display: block; }
       this.padGains = new Map();  // padId -> GainNode
       this.voices = new Map();    // padId -> [voice]
       this.onchange = null;       // (padId) => void
+      // Ausweich-Modus „Einfach“: jeder Sound als eigenes <audio>-Element (ohne Web Audio)
+      this.elementMode = false;
+      this.urls = new Map();      // soundId -> object URL
+      this.masterLevel = 0.9;
+      this.volumeWorks = true;    // iOS: <audio>.volume ist schreibgeschützt
+      try { const a = new Audio(); a.volume = 0.5; this.volumeWorks = Math.abs(a.volume - 0.5) < 0.01; } catch (e) { this.volumeWorks = false; }
     }
     _ramp(param, value) {
       const t = this.ctx.currentTime;
@@ -636,8 +642,15 @@ body.edit .addpad { display: block; }
       param.setValueAtTime(param.value, t);
       param.linearRampToValueAtTime(value, t + 0.03);
     }
-    setMaster(v) { this._ramp(this.master.gain, v); }
-    setPadGain(padId, v) { const g = this.padGains.get(padId); if (g) this._ramp(g.gain, v); }
+    setMaster(v) {
+      this.masterLevel = v;
+      this._ramp(this.master.gain, v);
+      for (const list of this.voices.values()) list.forEach(x => { if (x.isEl && !x.stopping) x.setVol(); });
+    }
+    setPadGain(padId, v) {
+      const g = this.padGains.get(padId); if (g) this._ramp(g.gain, v);
+      (this.voices.get(padId) || []).forEach(x => { if (x.isEl && !x.stopping) { x.gain = v; x.setVol(); } });
+    }
     padGain(pad) {
       let g = this.padGains.get(pad.id);
       if (!g) {
@@ -661,7 +674,7 @@ body.edit .addpad { display: block; }
     _pick(pad) {
       const ids = pad.soundIds.filter(id => this.buffers.has(id));
       if (!ids.length) return null;
-      return this.buffers.get(ids[Math.floor(Math.random() * ids.length)]); // K4-ready
+      return ids[Math.floor(Math.random() * ids.length)]; // K4-ready
     }
     // Returns 'play' | 'restart' | 'stop' | 'nosound'
     trigger(pad, exclusive) {
@@ -674,13 +687,15 @@ body.edit .addpad { display: block; }
       return action;
     }
     play(pad) {
-      const buffer = this._pick(pad);
-      if (!buffer) return false;
+      const soundId = this._pick(pad);
+      if (!soundId) return false;
+      const buffer = this.buffers.get(soundId);
       const ctx = this.ctx;
       const t = ctx.currentTime;
       const startSec = Math.min(pad.startSec || 0, buffer.duration);
       const end = pad.endSec != null && pad.endSec > startSec ? Math.min(pad.endSec, buffer.duration) : buffer.duration;
       const dur = Math.max(0.01, end - startSec);
+      if (this.elementMode && this.urls.has(soundId)) return this._playElement(pad, this.urls.get(soundId), startSec, dur);
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       const vg = ctx.createGain();
@@ -706,8 +721,55 @@ body.edit .addpad { display: block; }
       if (this.onchange) this.onchange(pad.id);
       return true;
     }
+    _playElement(pad, url, startSec, dur) {
+      const el = new Audio();
+      el.setAttribute('playsinline', '');
+      el.setAttribute('x-webkit-airplay', 'deny');
+      el.preload = 'auto';
+      el.src = url;
+      const voice = { el, isEl: true, startSec, duration: dur, gain: pad.gain, fade: 1, stopping: false, done: false };
+      voice.setVol = () => { if (this.volumeWorks) el.volume = clamp(voice.gain * this.masterLevel * voice.fade, 0, 1); };
+      voice.setVol();
+      if (!this.voices.has(pad.id)) this.voices.set(pad.id, []);
+      this.voices.get(pad.id).push(voice);
+      voice.finish = () => {
+        if (voice.done) return;
+        voice.done = true;
+        clearInterval(voice.timer);
+        try { el.pause(); } catch (e) { /* ignore */ }
+        const list = this.voices.get(pad.id) || [];
+        const i = list.indexOf(voice);
+        if (i >= 0) list.splice(i, 1);
+        if (this.onchange) this.onchange(pad.id);
+      };
+      el.onended = voice.finish;
+      el.onerror = voice.finish;
+      el.ontimeupdate = () => { if (el.currentTime >= startSec + dur - 0.02) voice.finish(); };
+      if (startSec > 0) {
+        try { el.currentTime = startSec; } catch (e) { /* not loaded yet */ }
+        el.addEventListener('loadedmetadata', () => { if (el.currentTime < startSec) { try { el.currentTime = startSec; } catch (e) { /* ignore */ } } }, { once: true });
+      }
+      const p = el.play();
+      if (p && p.catch) p.catch(voice.finish);
+      if (this.onchange) this.onchange(pad.id);
+      return true;
+    }
+    _stopElement(v, fadeMs) {
+      v.stopping = true;
+      const ms = fadeMs == null ? 150 : fadeMs;
+      if (!this.volumeWorks || ms <= 30) { v.finish(); return; }
+      const steps = Math.max(1, Math.round(ms / 20));
+      let n = 0;
+      v.timer = setInterval(() => {
+        n++;
+        v.fade = Math.max(0, 1 - n / steps);
+        v.setVol();
+        if (n >= steps) v.finish();
+      }, 20);
+    }
     _stopVoice(v, fadeMs) {
       if (v.stopping) return;
+      if (v.isEl) { this._stopElement(v, fadeMs); return; }
       v.stopping = true;
       const t = this.ctx.currentTime;
       const f = Math.max(0.005, (fadeMs == null ? 150 : fadeMs) / 1000);
@@ -728,7 +790,8 @@ body.edit .addpad { display: block; }
       const list = this.activeVoices(padId);
       if (!list.length) return 0;
       const v = list[list.length - 1];
-      return Math.min(1, Math.max(0, (this.ctx.currentTime - v.startTime) / v.duration));
+      const pos = v.isEl ? v.el.currentTime - v.startSec : this.ctx.currentTime - v.startTime;
+      return Math.min(1, Math.max(0, pos / v.duration));
     }
   }
 
@@ -822,12 +885,30 @@ body.edit .addpad { display: block; }
     }).then(buf => name === 'tone' ? buf : normalizeBuffer(buf, 0.8));
   }
 
+  // AudioBuffer -> WAV (16 bit PCM), für den Ausweich-Modus „Einfach“
+  function bufferToWav(buffer) {
+    const ch = buffer.numberOfChannels, len = buffer.length, sr = buffer.sampleRate;
+    const out = new ArrayBuffer(44 + len * ch * 2), v = new DataView(out);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + len * ch * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * ch * 2, true); v.setUint16(32, ch * 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, len * ch * 2, true);
+    const data = []; for (let c = 0; c < ch; c++) data.push(buffer.getChannelData(c));
+    let o = 44;
+    for (let i = 0; i < len; i++) for (let c = 0; c < ch; c++) {
+      const x = Math.max(-1, Math.min(1, data[c][i]));
+      v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2;
+    }
+    return out;
+  }
+
   global.LDS = {
     APP_VERSION, PACK_FORMAT, COLORS, RETRIGGER, BUILTINS,
     newId, clamp, clone, arrayBufferToBase64, base64ToArrayBuffer,
     makePad, defaultBoard, normalizeBoard, findPad, findSound, pageOfPad, addPad, movePad, movePadToPage,
     removeOrphanSounds, removePad, addPage, removePage, retriggerAction, buildPack, parsePack, mergeBoards,
-    AudioEngine, renderBuiltin, normalizeBuffer
+    AudioEngine, renderBuiltin, normalizeBuffer, bufferToWav
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -886,6 +967,20 @@ body.edit .addpad { display: block; }
   let wakeLockState = 'nicht angefragt';
   let silentAudio = null;
   let saveTimer = null;
+  // Tonausgabe (pro Gerät): auto | direct | stream | element
+  const OUTPUTS = { auto: 'Auto', direct: 'Direkt', stream: 'Medien', element: 'Einfach' };
+  const OUTPUT_TEXT = {
+    direct: 'Direkt (Web Audio)',
+    stream: 'Medien-Player (Web Audio → <audio>)',
+    element: 'Einfach (ein <audio> pro Sound, ohne Limiter)'
+  };
+  let streamDest = null, streamEl = null, streamErr = '', silentGain = null;
+  function outputPref() { try { const v = localStorage.getItem('lds-output'); return OUTPUTS[v] ? v : 'auto'; } catch (e) { return 'auto'; } }
+  function effectiveOutput() {
+    const m = outputPref();
+    if (m !== 'auto') return m;
+    return isIOS && isStandalone() ? 'stream' : 'direct';
+  }
 
   function save() {
     clearTimeout(saveTimer);
@@ -920,10 +1015,69 @@ body.edit .addpad { display: block; }
   }
 
   function setAudioSession() {
+    // „Direkt“ braucht playback (Stummschalter ignorieren). Medien-Player und Einfach laufen über <audio>
+    // und damit ohnehin als Wiedergabe; dort bleibt die Sitzung auf auto (setzt iOS selbst richtig).
     try {
-      if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return true; }
+      if (navigator.audioSession) {
+        const want = effectiveOutput() === 'direct' ? 'playback' : 'auto';
+        if (navigator.audioSession.type !== want) navigator.audioSession.type = want;
+        return true;
+      }
     } catch (e) { /* ignore */ }
     return false;
+  }
+
+  function playStreamEl() {
+    if (!streamEl || effectiveOutput() !== 'stream' || !streamEl.paused) return;
+    const p = streamEl.play();
+    if (p && p.then) p.then(() => { streamErr = ''; }, e => { streamErr = e.name || String(e); });
+  }
+
+  // Verbindet den Ausgang des Limiters je nach Tonausgabe neu. Im Tipp aufrufen (iOS braucht die Geste für play()).
+  function applyOutput() {
+    if (!engine) return;
+    let m = effectiveOutput();
+    if (m === 'stream' && !ctx.createMediaStreamDestination) m = 'element';
+    setAudioSession();
+    try { engine.limiter.disconnect(); } catch (e) { /* ignore */ }
+    engine.limiter.connect(analyser);
+    engine.elementMode = m === 'element';
+    if (m === 'stream') {
+      if (!streamDest) {
+        streamDest = ctx.createMediaStreamDestination();
+        streamEl = new Audio();
+        streamEl.setAttribute('playsinline', '');
+        streamEl.setAttribute('x-webkit-airplay', 'deny');
+        streamEl.autoplay = true;
+        streamEl.srcObject = streamDest.stream;
+        silentGain = ctx.createGain();
+        silentGain.gain.value = 0;
+        silentGain.connect(ctx.destination);
+      }
+      engine.limiter.connect(streamDest);
+      engine.limiter.connect(silentGain); // hält den Web-Audio-Graphen am Laufen
+      playStreamEl();
+    } else {
+      if (streamEl) streamEl.pause();
+      engine.limiter.connect(ctx.destination);
+    }
+    if (m === 'element') ensureUrls();
+  }
+
+  async function ensureUrls() {
+    if (!engine) return;
+    for (const s of board.sounds) {
+      if (engine.urls.has(s.id)) continue;
+      try {
+        if (s.builtin) {
+          const b = engine.buffers.get(s.id);
+          if (b) engine.urls.set(s.id, URL.createObjectURL(new Blob([L.bufferToWav(b)], { type: 'audio/wav' })));
+        } else {
+          const f = await DB.get('files', s.id);
+          if (f) engine.urls.set(s.id, URL.createObjectURL(new Blob([f.data], { type: f.type || 'audio/mpeg' })));
+        }
+      } catch (e) { console.warn('URL für Sound fehlgeschlagen', s, e); }
+    }
   }
 
   function kickSilentAudio() {
@@ -968,6 +1122,7 @@ body.edit .addpad { display: block; }
         console.warn('Sound konnte nicht geladen werden', s, e);
       }
     }
+    if (engine.elementMode) await ensureUrls();
   }
 
   async function unlock() {
@@ -989,6 +1144,7 @@ body.edit .addpad { display: block; }
       // play one silent sample inside the gesture so iOS really opens the output
       const b = ctx.createBuffer(1, 1, ctx.sampleRate);
       const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0);
+      applyOutput();
     }
     try { await ctx.resume(); } catch (e) { /* ignore */ }
     $('#unlockStatus').textContent = 'Lade Sounds …';
@@ -1013,6 +1169,7 @@ body.edit .addpad { display: block; }
   async function relock() {
     setAudioSession();
     kickSilentAudio();
+    playStreamEl();
     if (ctx) { try { await ctx.resume(); } catch (e) { /* ignore */ } }
     updateLockedBanner();
   }
@@ -1161,6 +1318,7 @@ body.edit .addpad { display: block; }
     const pad = L.findPad(board, padId);
     if (!pad || !engine) return;
     if (ctx.state !== 'running') { relock(); }
+    playStreamEl(); // iOS pausiert den Medien-Player z. B. nach dem Sperren
     const r = engine.trigger(pad, board.settings.exclusive);
     if (r === 'nosound') toast('Kein Sound auf „' + pad.label + '“ – im Bearbeiten-Modus zuweisen');
     if (padEl) { padEl.classList.add('flash'); setTimeout(() => padEl.classList.remove('flash'), 120); }
@@ -1399,6 +1557,7 @@ body.edit .addpad { display: block; }
       const id = L.newId('s');
       await DB.put('files', id, { data, type: file.type, name: file.name });
       engine.buffers.set(id, buf);
+      if (engine.elementMode) engine.urls.set(id, URL.createObjectURL(new Blob([data], { type: file.type || 'audio/mpeg' })));
       board.sounds.push({ id, fileName: file.name.slice(0, 120), builtin: null, durationSec: Math.round(buf.duration * 10) / 10 });
       if (pad.label === 'Neues Pad') pad.label = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 40);
       await setPadSounds(pad, [id]);
@@ -1427,6 +1586,8 @@ body.edit .addpad { display: block; }
       '<div class="row"><button class="btn wide" type="button" data-a="import">Soundpaket importieren</button></div>' +
       '<p class="small">Enthält alle Pads, Seiten und Sounds in einer Datei. Nach jeder Änderung neu exportieren und sichern.</p>' +
       '<h4>Soundcheck</h4><div class="row"><button class="btn wide" type="button" data-a="tone">Testton abspielen (1 kHz)</button></div>' +
+      '<label class="f">Tonausgabe</label><div class="seg" id="sOut">' + Object.keys(OUTPUTS).map(k => '<button type="button" data-v="' + k + '" class="' + (outputPref() === k ? 'on' : '') + '">' + OUTPUTS[k] + '</button>').join('') + '</div>' +
+      '<p class="small" id="sOutNote"></p>' +
       '<h4>Diagnose</h4><div class="diag" id="diag">…</div><div class="row" style="margin-top:8px"><button class="btn" type="button" data-a="diag" style="flex:1">Aktualisieren</button></div>' +
       '<h4>Zurücksetzen</h4><button class="btn danger wide" type="button" data-a="reset">Alles löschen und Startboard laden</button>' +
       '<p class="small">Version ' + L.APP_VERSION + '</p>';
@@ -1451,6 +1612,17 @@ body.edit .addpad { display: block; }
       inp.click();
     };
     sh.querySelector('[data-a=tone]').onclick = playTestTone;
+    const outNote = () => {
+      sh.querySelector('#sOutNote').textContent = 'Aktiv: ' + OUTPUT_TEXT[effectiveOutput()] + '. Kein Ton? Andere Tonausgabe wählen und Testton drücken. Auto = am iPhone als Home-Bildschirm-App „Medien“, sonst „Direkt“.';
+    };
+    outNote();
+    sh.querySelectorAll('#sOut button').forEach(b => b.onclick = () => {
+      try { localStorage.setItem('lds-output', b.dataset.v); } catch (e) { /* ignore */ }
+      if (engine) { engine.stopAll(30); applyOutput(); }
+      sh.querySelectorAll('#sOut button').forEach(x => x.classList.toggle('on', x === b));
+      outNote(); updateDiag();
+      setTimeout(playTestTone, 150);
+    });
     sh.querySelector('[data-a=diag]').onclick = updateDiag;
     sh.querySelector('[data-a=reset]').onclick = resetAll;
     updateDiag();
@@ -1484,6 +1656,7 @@ body.edit .addpad { display: block; }
 
   function playTestTone() {
     if (!engine) return;
+    playStreamEl();
     engine.trigger(L.makePad({ id: '__testtone', soundIds: ['b_tone'], retrigger: 'restart', gain: 1 }), false);
   }
 
@@ -1507,6 +1680,9 @@ body.edit .addpad { display: block; }
       'Start als App:    ' + (isStandalone() ? 'ja (Home-Bildschirm)' : 'nein (Browser-Tab)'),
       'AudioContext:     ' + (ctx ? ctx.state + ', ' + ctx.sampleRate + ' Hz' + (ctx.baseLatency != null ? ', Latenz ' + Math.round(ctx.baseLatency * 1000) + ' ms' : '') : 'noch nicht gestartet'),
       'audioSession:     ' + (navigator.audioSession ? 'ja (' + navigator.audioSession.type + ')' : 'nein, Fallback stilles Audio'),
+      'Tonausgabe:       ' + OUTPUTS[outputPref()] + ' → ' + OUTPUT_TEXT[effectiveOutput()] +
+        (effectiveOutput() === 'stream' ? (streamEl ? ', Player ' + (streamEl.paused ? 'pausiert' : 'läuft') : ', Player fehlt') + (streamErr ? ', Fehler ' + streamErr : '') : '') +
+        (effectiveOutput() === 'element' && engine ? ', ' + engine.urls.size + ' Sounds bereit, Lautstärke ' + (engine.volumeWorks ? 'regelbar' : 'nur am Handy') : ''),
       'Wake Lock:        ' + wakeLockState,
       'Speicher:         ' + est + ', dauerhaft: ' + persisted,
       'Board:            ' + board.pages.length + ' Seiten, ' + board.pads.length + ' Pads, ' + board.sounds.filter(s => !s.builtin).length + ' eigene Sounds',
@@ -1642,7 +1818,7 @@ body.edit .addpad { display: block; }
     registerSW();
   }
   boot();
-  window.LDSApp = { get board() { return board; }, get engine() { return engine; }, get ctx() { return ctx; }, setMode, firePad };
+  window.LDSApp = { get board() { return board; }, get engine() { return engine; }, get ctx() { return ctx; }, get streamEl() { return streamEl; }, setMode, firePad, applyOutput, effectiveOutput };
 })();
 </script>
 </body>
