@@ -1,6 +1,6 @@
 // Offline cache for the app shell (M11). Sounds live in IndexedDB, not here.
 // Bump CACHE_VERSION on every release so phones pick up the new version.
-const CACHE_VERSION = 'lds-v1.0.0';
+const CACHE_VERSION = 'lds-v1.1.0';
 const FILES = [
   './',
   './index.html',
